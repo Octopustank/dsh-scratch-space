@@ -1,0 +1,16 @@
+# dsh-scratch-space bundle layer.
+#
+# Mounted automatically when the profile lists this package in
+# `dsh.profile.bundles` (`dsh plugin --profile <name> add dsh-scratch-space`).
+# The loader resolves `name` through the installed package's main entry.
+# Override config in the profile's cordis.patch.yml by targeting the row id:
+#
+# - id: dsh-scratch-space
+#   config:
+#     root: ~/.dsh/cache/scratch/web
+#     idleHours: 24
+#     sweepHours: 24
+#     autoCleanup: true
+- insert:
+    - id: dsh-scratch-space
+      name: dsh-scratch-space

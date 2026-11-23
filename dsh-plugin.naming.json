@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "policy": "dsh-plugin-naming/v1",
+  "plugin": {
+    "namespace": "octopustank",
+    "name": "scratch-space",
+    "coordinate": "octopustank/scratch-space",
+    "packageName": "dsh-scratch-space"
+  },
+  "names": {
+    "pluginNames": [
+      "scratch-space"
+    ],
+    "loaderIds": [
+      "dsh-scratch-space"
+    ],
+    "services": [],
+    "tools": [
+      "workdir_status"
+    ],
+    "commands": [],
+    "skills": [],
+    "skillProviders": [],
+    "events": [],
+    "settingsNamespaces": [
+      "dsh-scratch-space"
+    ],
+    "routes": []
+  }
+}

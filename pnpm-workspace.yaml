@@ -1,0 +1,8 @@
+# Project-scoped pnpm settings (pnpm 12 reads them here, not from package.json).
+# These three packages ship prebuilt natives; their scripts only restore the
+# executable bit on node-pty's prebuilt spawn-helper and finish koffi's install.
+# They are the same packages the running DSH host itself uses.
+allowBuilds:
+  "@deepseek-ai/dsh-subprocess-local": true
+  koffi: true
+  node-pty: true
