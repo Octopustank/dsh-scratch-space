@@ -141,4 +141,4 @@ pnpm run test:coverage  # 覆盖率门禁 90/85/90/90
 
 ## License
 
-MIT
+木兰宽松许可证 第2版（MulanPSL-2.0），全文见 [LICENSE](LICENSE)。
