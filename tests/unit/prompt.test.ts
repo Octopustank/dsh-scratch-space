@@ -45,4 +45,14 @@ describe('buildPrompt', () => {
   it('treats absent policy service as writable (unconfined composition)', () => {
     expect(buildPrompt({ ...writable, verdict: 'policy-absent' })).toContain('use `$DSH_WORK`')
   })
+  it('returns non-empty text for every policy/root/lineage combination', () => {
+    // An empty section text withdraws the scratch convention from the prompt.
+    for (const verdict of ['writable', 'read-only', 'policy-absent'] as const) {
+      for (const rootOk of [true, false]) {
+        for (const hasParentWork of [true, false]) {
+          expect(buildPrompt({ verdict, rootOk, idleHours: 168, hasParentWork }).trim().length).toBeGreaterThan(0)
+        }
+      }
+    }
+  })
 })
