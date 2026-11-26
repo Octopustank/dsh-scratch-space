@@ -2,9 +2,11 @@
  * Hand-written web client bundle (lazy-CJS factory, no bundler). Copied verbatim
  * to lib/client.js. React + native primitives (Switch/SegmentedControl/Button)
  * shell-provided; slots/configForms/locale injected. Native row layout. Switch
- * and retention presets flip optimistically; preset commits debounced. Custom
- * mode reveals a staged detail inheriting the saved values (stable thanks to
- * debounce); days are integer-only (unit conversion rounds, fixing the decimal
+ * and retention presets flip optimistically; preset commits are debounced and
+ * coalesced to one in-flight write, with the latest click owning the displayed
+ * value until its own write settles. Custom mode reveals a staged detail
+ * inheriting the saved values (stable thanks to debounce); days are integer-only
+ * (unit conversion rounds, fixing the decimal
  * round-trip bug). Confirm active only when dirty+valid (已保存 after save);
  * Cancel discards unsaved edits back to the saved values (已取消). Inactive
  * buttons grayed via a pointer-events wrapper, no disabled cursor.
@@ -139,19 +141,55 @@ window.__ModuleLoader__.load({
       var custState = React.useState(function () { var s = form.getSnapshot(); return s.value ? presetKey(s.value.idleHours) == null : false })
       var customSelected = custState[0], setCustomSelected = custState[1]
       var segTimer = React.useRef(null)
+      var alive = React.useRef(true)
+      var presetDesired = React.useRef(null)
+      var presetWriting = React.useRef(false)
       React.useEffect(function () {
         setSnap(form.getSnapshot())
         return form.subscribe(function () { setSnap(form.getSnapshot()) })
       }, [form])
       React.useEffect(function () { if (pending != null && snap.value && snap.value.autoCleanup === pending) setPending(null) }, [snap, pending])
-      React.useEffect(function () { if (idlePending != null && snap.value && snap.value.idleHours === idlePending) setIdlePending(null) }, [snap, idlePending])
-      React.useEffect(function () { return function () { if (segTimer.current) clearTimeout(segTimer.current) } }, [])
+      React.useEffect(function () {
+        alive.current = true
+        return function () {
+          alive.current = false
+          if (segTimer.current) { clearTimeout(segTimer.current); segTimer.current = null }
+          var target = presetDesired.current
+          presetDesired.current = null
+          if (target != null) void form.set('idleHours', target)
+        }
+      }, [form])
 
       if (snap.status === 'loading') return h('div', { style: descStyle }, t('loading'))
       if (snap.status === 'unavailable' || snap.value === undefined) return h('div', { style: descStyle }, t('unavailable'))
       var v = snap.value
       var writable = snap.writable === true
       var disabled = !writable || v.autoCleanup !== true
+
+      var writePreset = function (target, attempts) {
+        presetWriting.current = true
+        form.set('idleHours', target).then(function (ok) {
+          presetWriting.current = false
+          if (!alive.current) return
+          if (presetDesired.current != null) { flushPreset(); return }
+          if (!ok && attempts > 0) { writePreset(target, attempts - 1); return }
+          var latest = form.getSnapshot()
+          if (latest && latest.value) setSnap(latest)
+          setIdlePending(null)
+        }).catch(function () {
+          presetWriting.current = false
+          if (!alive.current) return
+          if (presetDesired.current != null) { flushPreset(); return }
+          setIdlePending(null)
+        })
+      }
+      var flushPreset = function () {
+        if (!alive.current || presetWriting.current) return
+        var target = presetDesired.current
+        if (target == null) return
+        presetDesired.current = null
+        writePreset(target, 1)
+      }
 
       var onCleanup = function (next) {
         if (!writable || busy) return
@@ -166,13 +204,22 @@ window.__ModuleLoader__.load({
       var segValue = isCustom ? 'custom' : pk
       var onSeg = function (val) {
         if (disabled) return
-        if (segTimer.current) clearTimeout(segTimer.current)
-        if (val === 'custom') { setIdlePending(null); setCustomSelected(true); return }
+        if (segTimer.current) { clearTimeout(segTimer.current); segTimer.current = null }
+        if (val === 'custom') {
+          presetDesired.current = null
+          setIdlePending(null)
+          setCustomSelected(true)
+          return
+        }
         setCustomSelected(false)
         for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].key === val) {
           var pv = PRESETS[i].value
+          presetDesired.current = pv
           setIdlePending(pv)
-          segTimer.current = setTimeout(function () { void form.set('idleHours', pv) }, 150)
+          segTimer.current = setTimeout(function () {
+            segTimer.current = null
+            flushPreset()
+          }, 150)
         }
       }
       var segOptions = PRESETS.map(function (p) { return { value: p.key, label: t(p.key) } }).concat([{ value: 'custom', label: t('custom') }])

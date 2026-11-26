@@ -1,6 +1,6 @@
 {
   "name": "dsh-scratch-space",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Per-session scratch workspace for DeepSeek Harness: a real-disk temporary directory exposed as $DSH_WORK, with idle-based cleanup.",
   "type": "module",
   "main": "lib/index.js",

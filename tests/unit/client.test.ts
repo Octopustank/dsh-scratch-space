@@ -61,14 +61,23 @@ function collect(node: any, acc: any[] = []): any[] {
   for (const k of node.children || []) collect(k, acc)
   return acc
 }
-function setup(value: Record<string, unknown>) {
+function setup(value: Record<string, unknown>, options: { set?: (field: string, value: unknown) => Promise<boolean> } = {}) {
   hookStore = []
   const { exports } = loadExports()
   const calls: { set: unknown[][]; unset: unknown[][] } = { set: [], unset: [] }
+  let current = { autoCleanup: true, idleHours: 24, sweepHours: 24, ...value }
+  const listeners = new Set<() => void>()
+  const emit = (patch: Record<string, unknown>) => {
+    current = { ...current, ...patch }
+    for (const listener of listeners) listener()
+  }
   const form = {
-    getSnapshot: () => ({ status: 'ready', value: { autoCleanup: true, idleHours: 24, sweepHours: 24, ...value }, user: {}, revision: 1, writable: true }),
-    subscribe: () => () => {},
-    set: (f: string, v: unknown) => { calls.set.push([f, v]); return Promise.resolve(true) },
+    getSnapshot: () => ({ status: 'ready', value: { ...current }, user: {}, revision: 1, writable: true }),
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+    set: (f: string, v: unknown) => {
+      calls.set.push([f, v])
+      return options.set === undefined ? Promise.resolve(true) : options.set(f, v)
+    },
     unset: (f: string) => { calls.unset.push([f]); return Promise.resolve(true) },
   }
   let captured: any
@@ -80,7 +89,7 @@ function setup(value: Record<string, unknown>) {
   }
   exports.apply(ctx)
   const draw = () => { hookCursor = 0; return collect(render(captured({ form, t: (k: string) => k }))) }
-  return { els: draw(), calls, redraw: draw }
+  return { els: draw(), calls, redraw: draw, emit }
 }
 const byText = (els: any[], text: string) => els.filter(e => e.type === 'button' && (e.children || []).includes(text))
 const segOf = (els: any[], label: string) => els.find(e => e.props.role === 'radiogroup' && e.props['aria-label'] === label)
@@ -126,6 +135,31 @@ describe('settings section', () => {
     expect(calls.set).toEqual([])
     await wait(220)
     expect(calls.set).toEqual([['idleHours', 72]])
+  })
+  it('coalesces preset writes and holds the last clicked value while the queue drains', async () => {
+    const pending: { field: string; value: unknown; resolve: (ok: boolean) => void }[] = []
+    const { els, calls, redraw, emit } = setup({ idleHours: 24 }, {
+      set: (field, value) => new Promise<boolean>(resolve => { pending.push({ field, value, resolve }) }),
+    })
+    collect(segOf(els, 'retention')).find(e => e.props['data-value'] === 'day3').props.onClick()
+    await wait(220)
+    expect(calls.set).toEqual([['idleHours', 72]])
+    collect(segOf(redraw(), 'retention')).find(e => e.props['data-value'] === 'day7').props.onClick()
+    await wait(220)
+    expect(calls.set).toEqual([['idleHours', 72]])
+    let visible = collect(segOf(redraw(), 'retention'))
+    expect(visible.find(e => e.props['data-value'] === 'day7').props['aria-checked']).toBe(true)
+    emit({ idleHours: 72 })
+    pending[0]!.resolve(true)
+    await wait(0)
+    expect(calls.set).toEqual([['idleHours', 72], ['idleHours', 168]])
+    visible = collect(segOf(redraw(), 'retention'))
+    expect(visible.find(e => e.props['data-value'] === 'day7').props['aria-checked']).toBe(true)
+    emit({ idleHours: 168 })
+    pending[1]!.resolve(true)
+    await wait(0)
+    visible = collect(segOf(redraw(), 'retention'))
+    expect(visible.find(e => e.props['data-value'] === 'day7').props['aria-checked']).toBe(true)
   })
   it('custom Confirm is guarded when clean (stable 1-day default matches)', () => {
     const { els, calls, redraw } = setup({ idleHours: 24 })
