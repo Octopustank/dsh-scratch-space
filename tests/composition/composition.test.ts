@@ -60,6 +60,7 @@ describe('real composition with sandboxing bash', () => {
     const text = renderPrompt(assembly)
     expect(text).toContain('Scratch workspace')
     expect(text).toContain('$DSH_WORK')
+    expect(renderContextSnapshot(assembly)).toContain('this session\'s scratch is')
   })
 
   it('resolves DSH_WORK and lazily creates the marked session directory', () => {
@@ -155,7 +156,7 @@ describe('real composition with sandboxing bash', () => {
     const childMarker = parseOwnerMarker(readMarkerJson(join(scratchRoot, sessionDirName('child-1'), OWNER_MARKER_NAME)))
     expect(childMarker?.parentSession).toBe('root-1')
     const assembly = await ctx.systemPrompt.assemble({ agent: agentFor(child), scope: agentFor(child) })
-    expect(renderPrompt(assembly)).toContain('$DSH_PARENT_WORK')
+    expect(renderContextSnapshot(assembly)).toContain('$DSH_PARENT_WORK')
     const definition = ctx.tools.get('workdir_status')!
     const parentStatus = await definition.execute({}, { agent: agentFor(rootSession), signal: new AbortController().signal } as ToolRunContext) as StatusValue
     expect(parentStatus.children.map(c => c.sessionId)).toContain('child-1')
@@ -206,9 +207,12 @@ describe('real composition with sandboxing bash', () => {
       const env = ctx.shellEnv.collect({ agent: agentFor(rootSession) } as ToolExecution)
       expect(env.DSH_WORK).toBeUndefined()
       const assembly = await ctx.systemPrompt.assemble({ agent: agentFor(rootSession), scope: agentFor(rootSession) })
-      const text = renderPrompt(assembly)
-      expect(text).toContain('read-only')
-      expect(text).not.toContain('use `$DSH_WORK` for temporary files')
+      expect(renderContextSnapshot(assembly)).toContain('read-only')
+      expect(renderContextSnapshot(assembly)).not.toContain(workPath)
+      // Section bytes must not move when the policy flips: the convention is
+      // session-stable so inherited prefixes stay valid across mode changes.
+      expect(renderPrompt(assembly)).toContain('Scratch workspace')
+      expect(renderPrompt(assembly)).not.toContain('read-only')
     } finally {
       setSandboxMode(rootSession, 'workspace-write')
     }
@@ -220,6 +224,7 @@ describe('real composition with sandboxing bash', () => {
     expect(ctx.tools.get('workdir_status')).toBeUndefined()
     const assembly = await ctx.systemPrompt.assemble({ agent: agentFor(rootSession), scope: agentFor(rootSession) })
     expect(assembly.sections.some(s => s.name === 'scratch-space')).toBe(false)
+    expect(renderContextSnapshot(assembly)).not.toContain('Scratch workspace')
     expect(existsSync(workPath)).toBe(true)
   })
 })

@@ -42,10 +42,10 @@ dsh plugin --profile <name> add dsh-scratch-space
 
 ## 用法
 
-模型侧的约定（插件已写进系统提示词，这里供使用者了解）：
+模型侧的约定（插件写进系统提示与运行时上下文，这里供使用者了解）：
 
-- bash 里直接用 `$DSH_WORK`：`python probe.py > "$DSH_WORK/out.txt"`。
-- write/edit 等工具不展开 shell 变量：先 `echo "$DSH_WORK"` 或调 `workdir_status` 拿到绝对路径再写。
+- 运行时上下文快照会直接给出本会话 scratch 的绝对路径；write/edit 和 `run_code` 里用这个字面路径，不要依赖 `process.env.DSH_WORK`。系统提示只保留跨会话稳定的通用约定，不写具体路径，fork 继承的前缀缓存因此不受影响。
+- bash/pwsh 里可以继续用 `$DSH_WORK`：`python probe.py > "$DSH_WORK/out.txt"`。它只在这个一次性 shell 环境里有值，持久终端和 `run_code` 进程里没有。
 - 要交给用户的成果移出 scratch：放到工作区或用户能访问的路径，并告诉用户具体位置。scratch 里的东西不算交付物，会被清理。
 - 豁免清理：在目录里放 `.keep` 或 `KEEP` 文件（`touch "$DSH_WORK/.keep"`）。典型场景是会话已结束但任务还在跑、写入间隔超过空闲窗口的长任务，或想保留的失败现场。活跃会话本来就受保护，正常流程用不到它。
 
@@ -91,7 +91,7 @@ dsh plugin --profile <name> add dsh-scratch-space
   >
   > Windows/macOS 目前还有待测试
 
-- `$DSH_WORK` 只注入一次性 bash/pwsh 调用；持久终端会话和 run_code 的 Node 进程里没有这个变量，需要绝对路径时先 `echo "$DSH_WORK"` 或调 `workdir_status`。
+- `$DSH_WORK` 只注入一次性 bash/pwsh 调用；持久终端会话和 run_code 的 Node 进程里没有这个变量。运行时上下文快照会直接给出本会话 scratch 的绝对路径，不依赖这个环境变量。
 - 不做 `TMPDIR` 重定向、配额、回收站、跨 profile 共享。keep 状态靠 `workdir_status` 查询，无常驻面板。
 - 与其他 scratch 类插件（如用 `DSH_SCRATCH` 的 dsh-scratch-vault）二选一，不要同时启用。
 

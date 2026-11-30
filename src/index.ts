@@ -1,9 +1,11 @@
 /**
  * dsh-scratch-space: a per-session scratch workspace on real disk.
  *
- * The plugin contributes three model-facing surfaces — a system-prompt
- * convention section, the `DSH_WORK` / `DSH_PARENT_WORK` shell environment
- * facts, and the read-only `workdir_status` tool — plus a host-side idle
+ * The plugin contributes four model-facing surfaces — a session-stable
+ * system-prompt convention, a required runtime-context snapshot with the
+ * per-session path and policy facts, the `DSH_WORK` / `DSH_PARENT_WORK` shell
+ * environment facts, and the read-only `workdir_status` tool — plus a host-side
+ * idle
  * cleaner that only ever deletes verified, inactive session directories under
  * its own marked root. Every registration is an effect; unloading stops the
  * cleaner and removes all contributions while leaving directories on disk.
@@ -25,7 +27,7 @@ import type {} from '@deepseek-ai/dsh-app-boot'
 import { Config, resolveConfig } from './config.js'
 import { OWNER_MARKER_NAME, ROOT_MARKER_NAME, parseOwnerMarker, parseRootMarker, readMarkerJson, type RootMarker } from './markers.js'
 import { isManagedDirName } from './paths.js'
-import { buildPrompt } from './prompt.js'
+import { buildContext, buildPrompt } from './prompt.js'
 import { resolveVerdict } from './policy.js'
 import { initRoot, inspectRoot, takeOverRoot, type RootStatus } from './root.js'
 import { runSweep, scanSubtree, hasKeepFile, type SweepResult } from './sweep.js'
@@ -154,27 +156,42 @@ export function apply(ctx: Context, config: Config): void {
     return { reason: ensured.reason }
   }
 
-  // Prompt section: global registration, per-assembly text from the calling
-  // agent's resolved policy. Sessions created before plugin load see it on
-  // their next assembly because the section participates in every scope.
+  // Prompt section: session-stable convention bytes. A fork re-baselines its
+  // inherited system node only when the rendered text differs, so no
+  // per-session fact may enter this section; the path and policy verdict ride
+  // the runtime-context snapshot below. Sessions created before plugin load
+  // see it on their next assembly because the section participates in every
+  // scope.
   ctx.effect(() => ctx.systemPrompt.section({
     name: 'scratch-space',
     order: ctx.systemPrompt.getSectionOrder('FILE_REFERENCE'),
+    interpolate: false,
+    text: () => buildPrompt(config.idleHours.get()),
+  }), 'scratch-space:prompt')
+
+  // Runtime context: per-session scratch facts, appended to history only when
+  // they change. Required so the path survives optional-context suppression.
+  ctx.effect(() => ctx.systemPrompt.context({
+    name: 'scratch-space:workdir',
+    order: ctx.systemPrompt.getContextOrder('SANDBOX_POLICY') + 1,
+    required: true,
     interpolate: false,
     text: (assembly: AssembleContext) => {
       const session = assembly.agent?.session
       const { verdict } = resolveVerdict(ctx, session)
       // Ensure the directory and grant exist before this request renders, so
-      // the sandbox policy line shows the session's own path from turn one.
-      if (session) prepare(session)
-      return buildPrompt({
+      // the sandbox policy line and the context show the session's own path
+      // from turn one.
+      const prepared = session ? prepare(session) : undefined
+      return buildContext({
         verdict,
         rootOk: state.rootStatus.state !== 'disabled',
-        idleHours: config.idleHours.get(),
         hasParentWork: session !== undefined && session.header.origin === 'subagent' && session.header.parentSession !== undefined,
+        isFork: session !== undefined && session.header.isSeeded === true && session.header.origin !== 'subagent',
+        workPath: prepared?.path,
       })
     },
-  }), 'scratch-space:prompt')
+  }), 'scratch-space:context')
 
   // Shell environment: synchronous per-execution resolution with lazy
   // directory creation. Agentless executions get no variables.
