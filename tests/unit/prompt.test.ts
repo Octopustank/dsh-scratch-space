@@ -47,12 +47,12 @@ describe('buildContext (per-session facts)', () => {
     expect(text).not.toContain('$DSH_PARENT_WORK')
     expect(text).not.toContain('fork')
   })
-  it('tells a fork its scratch is new and history files are not here', () => {
+  it('tells a fork its scratch is new and empty, without further instructions', () => {
     const text = buildContext({ ...writable, isFork: true })
     expect(text).toContain('This session is a fork')
     expect(text).toContain('new and empty')
-    expect(text).toContain('source session')
-    expect(text).toContain('ask the user')
+    expect(text).not.toContain('source session')
+    expect(text).not.toContain('ask the user')
     expect(text).toContain('`/tmp/dsh-scratch-test/session-abc`')
   })
   it('adds parent guidance only for subagent children', () => {

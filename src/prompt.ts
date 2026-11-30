@@ -60,7 +60,7 @@ export function buildContext(facts: ContextFacts): string {
     `Scratch workspace: this session's scratch is \`${workPath}\`. Use this literal path in code and with write/edit; \`$DSH_WORK\` exists only in one-shot bash/pwsh.`,
   ]
   if (isFork) {
-    lines.push('This session is a fork: its scratch directory is new and empty. Files referenced in the inherited history belong to the source session\'s scratch and are not available here — recover them from the history, regenerate them, or ask the user.')
+    lines.push('This session is a fork: its scratch directory is new and empty.')
   }
   if (hasParentWork) {
     lines.push('The parent session\'s scratch is `$DSH_PARENT_WORK`; treat it as read-only unless your task explicitly requires writing back.')
