@@ -15,6 +15,8 @@ import type { StatusValue } from '../../src/status-tool.js'
 import { agentFor, buildApp, SessionId } from '../helpers/app.js'
 import { sessionDirName } from '../../src/paths.js'
 import { makeTempDir, removeTempDir } from '../helpers/temp.js'
+import { makeSessionDir } from '../helpers/scratch.js'
+import { LEDGER_NAME } from '../../src/sweep.js'
 
 async function scenario(opts: { autoCleanup?: boolean } = {}) {
   const base = makeTempDir('scratch-lifecycle-')
@@ -166,6 +168,26 @@ describe('agentless and bounded status', () => {
       controller.abort()
       const definition = s.ctx.tools.get('workdir_status')!
       await expect(definition.execute({}, { signal: controller.signal } as never)).rejects.toThrow()
+    } finally {
+      await s.cleanup()
+    }
+  })
+})
+
+describe('session-facts cleanup', () => {
+  it('quarantines an orphan by creation time, drains it, and protects the live session', async () => {
+    const s = await scenario({ autoCleanup: true })
+    try {
+      makeSessionDir(s.scratchRoot, 'gone-1', { createdHoursAgo: 48 })
+      await waitSweep()
+      expect(existsSync(join(s.scratchRoot, sessionDirName('gone-1')))).toBe(false)
+      expect(existsSync(join(s.scratchRoot, sessionDirName('s-1')))).toBe(true)
+      const ledger = readFileSync(join(s.scratchRoot, LEDGER_NAME), 'utf8').trim().split('\n').map(l => JSON.parse(l))
+      expect(ledger.some((e: { sessionId: string; clock: string }) => e.sessionId === 'gone-1' && e.clock === 'created')).toBe(true)
+      const value = await s.status()
+      expect(value.lastSweep?.deletedCount).toBeGreaterThanOrEqual(1)
+      expect(value.lastSweep?.drained).toBeGreaterThanOrEqual(1)
+      expect(value.quarantine?.entries).toBe(0)
     } finally {
       await s.cleanup()
     }

@@ -36,7 +36,7 @@ export function buildPrompt(idleHours: number): string {
   return [
     'Scratch workspace: when the runtime context names a scratch directory for this session, put throwaway files, probes and one-shot scripts there — never in the project or under `/tmp`. It is a per-session directory on real disk; use the literal path from the runtime context in code and with write/edit. `$DSH_WORK` expands to it only in one-shot bash/pwsh.',
     'Scratch is not a deliverable location: move anything the user should receive out of scratch into the workspace or another path the user can access, and tell the user where it is.',
-    `Entries idle for ${idlePhrase(idleHours)} are cleaned automatically. On resuming an old session, or after a cleanup, the directory is recreated empty if it is missing — do not assume old scratch files still exist. To exempt a directory from cleanup (for example a long-running task that writes rarely), create a \`.keep\` file inside it. \`workdir_status\` reports this session's directory, the exempted directories, and the last cleanup.`,
+    `Cleanup is automatic: a directory is removed once its session has been inactive for ${idlePhrase(idleHours)}, or, when no session record remains, once that much time has passed since the directory's creation. On resuming an old session, or after a cleanup, the directory is recreated empty if it is missing — do not assume old scratch files still exist. To exempt a directory from cleanup (for example a long-running task that writes rarely), create a \`.keep\` file inside it. \`workdir_status\` reports this session's directory, the exempted directories, and the last cleanup.`,
   ].join(' ')
 }
 

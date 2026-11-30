@@ -10,6 +10,8 @@ describe('buildPrompt (session-stable section)', () => {
     expect(text).toContain('one-shot bash/pwsh')
     expect(text).toContain('never in the project or under `/tmp`')
     expect(text).toContain('168 hours')
+    expect(text).toContain('inactive')
+    expect(text).toContain('creation')
     expect(text).toContain('recreated empty')
     expect(text).toContain('.keep')
     expect(text).toContain('workdir_status')
@@ -22,7 +24,7 @@ describe('buildPrompt (session-stable section)', () => {
     expect(text).toContain('tell the user where it is')
   })
   it('reflects configured idle hours with correct pluralization', () => {
-    expect(buildPrompt(1)).toContain('1 hour ')
+    expect(buildPrompt(1)).toContain('1 hour,')
     expect(buildPrompt(48)).toContain('48 hours')
   })
   it('is a pure function of profile-wide config, never of the caller', () => {

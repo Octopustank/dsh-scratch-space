@@ -36,6 +36,7 @@ export interface StatusValue {
     newestMtimeMs?: number
     truncated: boolean
   }
+  quarantine?: { entries: number }
   lastSweep?: {
     at: number
     durationMs: number
@@ -43,6 +44,7 @@ export interface StatusValue {
     scanned: number
     candidateCount: number
     deletedCount: number
+    drained?: number
     deferred: number
     skipped: Record<string, number>
     errorCount: number
@@ -53,7 +55,7 @@ export interface StatusValue {
 }
 
 /** Usage-scan budgets for the status tool (smaller than sweep budgets). */
-export const STATUS_BUDGETS: SweepBudgets = { dirMs: 300, dirNodes: 5_000, totalMs: 1_500, maxDirs: 500 }
+export const STATUS_BUDGETS: SweepBudgets = { dirMs: 300, dirNodes: 5_000, totalMs: 1_500, maxDirs: 500, drainMs: 0 }
 
 const statusSchema = {
   type: 'object',
@@ -126,6 +128,13 @@ const statusSchema = {
         truncated: { type: 'boolean', required: true },
       },
     },
+    quarantine: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        entries: { type: 'number', required: true },
+      },
+    },
     lastSweep: {
       type: 'object',
       additionalProperties: false,
@@ -136,6 +145,7 @@ const statusSchema = {
         scanned: { type: 'number', required: true },
         candidateCount: { type: 'number', required: true },
         deletedCount: { type: 'number', required: true },
+        drained: { type: 'number' },
         deferred: { type: 'number', required: true },
         skipped: { type: 'object', additionalProperties: true, required: true },
         errorCount: { type: 'number', required: true },
@@ -192,9 +202,12 @@ export function renderStatus(value: StatusValue): string {
   }
   const u = value.usage
   lines.push(`Usage: ${u.dirCount} session dirs, ${formatBytes(u.totalBytes)}${u.truncated ? ' (partial, budget reached)' : ''}`)
+  if (value.quarantine) {
+    lines.push(`Quarantine: ${value.quarantine.entries} entries awaiting incremental deletion`)
+  }
   if (value.lastSweep) {
     const s = value.lastSweep
-    lines.push(`Last sweep: ${new Date(s.at).toISOString()} dryRun=${s.dryRun} scanned=${s.scanned} candidates=${s.candidateCount} deleted=${s.deletedCount} deferred=${s.deferred} errors=${s.errorCount}${s.rootError ? ` rootError=${s.rootError}` : ''}`)
+    lines.push(`Last sweep: ${new Date(s.at).toISOString()} dryRun=${s.dryRun} scanned=${s.scanned} candidates=${s.candidateCount} deleted=${s.deletedCount} drained=${s.drained ?? 0} deferred=${s.deferred} errors=${s.errorCount}${s.rootError ? ` rootError=${s.rootError}` : ''}`)
   } else {
     lines.push('Last sweep: none yet')
   }

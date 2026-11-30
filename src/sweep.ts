@@ -1,23 +1,34 @@
 /**
- * Idle-based cleanup engine. Every deletion is gated by marker identity,
- * directory identity (dev/ino), path containment, liveness re-checks, and a
- * keep-file escape hatch. Any doubt keeps the directory: the engine reports
- * and moves on, never guesses. Budgets bound both per-directory walks and the
- * whole sweep so a huge or slow subtree cannot block the host event loop.
+ * Idle-based cleanup engine. Deletion decisions use session facts, not file
+ * walks: a live session protects its directory, a persisted record supplies
+ * the session's last activity, and a directory whose session record is gone
+ * is an orphan aged by its owner-marker creation time. Every deletion is
+ * gated by marker identity, directory identity (dev/ino), path containment,
+ * and liveness re-checks, then moves the directory into a root-level
+ * quarantine with one rename; quarantine contents are drained incrementally
+ * under budget so no synchronous tree deletion can block the host event
+ * loop. Any doubt keeps the directory: the engine reports and moves on,
+ * never guesses.
  * @module
  */
-import { lstatSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { lstatSync, readFileSync, renameSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { OWNER_MARKER_NAME, ROOT_MARKER_NAME, parseOwnerMarker, parseRootMarker, readMarkerJson } from './markers.js'
 import { isManagedDirName, isHashDirNameFor, legacySessionDirName } from './paths.js'
+
+/** Root-level holding area for verified directories awaiting incremental deletion. */
+export const QUARANTINE_NAME = '.quarantine'
+/** Append-only cleanup ledger under the root; one JSON line per quarantined directory. */
+export const LEDGER_NAME = '.ledger.jsonl'
 
 /** One directory that passed every keep check. */
 export interface SweepCandidate {
   dirName: string
   sessionId: string
   idleHours: number
-  bytes: number
+  /** Which clock established idleness: the session record or the marker creation time. */
+  clock: 'session' | 'created'
 }
 
 /** Structured outcome of one sweep, consumed by logs and the status tool. */
@@ -28,8 +39,10 @@ export interface SweepResult {
   /** Directories examined (name-matching session directories). */
   scanned: number
   candidates: SweepCandidate[]
-  /** Directory names actually deleted (empty under dry-run). */
+  /** Directory names moved to quarantine (empty under dry-run). */
   deleted: string[]
+  /** Quarantine entries (files and directories) removed by the incremental drain. */
+  drained: number
   /** Skip counts keyed by reason: name, marker, live, active-child, terminal, keep, recent, deferred, recheck. */
   skipped: Record<string, number>
   deferred: number
@@ -42,17 +55,19 @@ export interface SweepResult {
 
 /** Safety budgets; internal invariants, not deployment tuning. */
 export interface SweepBudgets {
-  /** Max milliseconds walking one session subtree. */
+  /** Max milliseconds walking one session subtree (status display scans only). */
   dirMs: number
-  /** Max entries stat-ed walking one session subtree. */
+  /** Max entries stat-ed walking one session subtree (status display scans only). */
   dirNodes: number
-  /** Max milliseconds for the whole sweep. */
+  /** Max milliseconds for the decision loop. */
   totalMs: number
   /** Max session directories examined per sweep. */
   maxDirs: number
+  /** Max milliseconds draining quarantine per sweep; leftovers continue next sweep. */
+  drainMs: number
 }
 
-export const DEFAULT_SWEEP_BUDGETS: SweepBudgets = { dirMs: 500, dirNodes: 20_000, totalMs: 30_000, maxDirs: 1_000 }
+export const DEFAULT_SWEEP_BUDGETS: SweepBudgets = { dirMs: 500, dirNodes: 20_000, totalMs: 30_000, maxDirs: 1_000, drainMs: 15_000 }
 
 /** External facts and seams the engine needs; all liveness is re-checkable. */
 export interface SweepDeps {
@@ -69,6 +84,13 @@ export interface SweepDeps {
   isDisposed(): boolean
   /** Fresh liveness lookup used again immediately before deletion. */
   isLiveSessionNow(id: string): boolean
+  /**
+   * Session id to last-activity epoch ms, resolved from the persistence
+   * authority once per sweep. Ids absent from the map are orphans and age by
+   * marker creation time. Undefined means no authority is available: the
+   * sweep reports and deletes nothing (fail closed).
+   */
+  sessionClock?: ReadonlyMap<string, number>
   /** Test seam invoked immediately before final pre-delete verification. */
   beforeDelete?(dir: string): void
   budgets?: Partial<SweepBudgets>
@@ -86,7 +108,8 @@ const yieldToLoop = (): Promise<void> => new Promise(resolve => setImmediate(res
 
 /**
  * Walk one session subtree without following symlinks, accumulating size and
- * the newest mtime. Yields to the event loop periodically and stops at budget.
+ * the newest mtime. Display-only (status tool); deletion decisions never walk
+ * files. Yields to the event loop periodically and stops at budget.
  * @param dir - absolute session directory.
  * @param budgets - per-directory budgets.
  * @param isDisposed - plugin disposal probe.
@@ -169,9 +192,92 @@ async function verifyForDelete(deps: SweepDeps, dir: string, candidate: SweepCan
   }
 }
 
+/** Append one ledger line, rotating the file past 2 MB. Never throws. */
+async function appendLedger(root: string, entry: Record<string, unknown>): Promise<boolean> {
+  const file = path.join(root, LEDGER_NAME)
+  try {
+    try {
+      const st = await fs.stat(file)
+      if (st.size > 2_000_000) await fs.rename(file, path.join(root, `${LEDGER_NAME}.prev`))
+    } catch {
+      // absent: first write
+    }
+    await fs.appendFile(file, JSON.stringify(entry) + '\n')
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Incrementally empty the quarantine under a millisecond budget, yielding to
+ * the event loop as it goes. Whatever the budget leaves behind continues on
+ * the next sweep; symlinks are unlinked, never followed.
+ */
+async function drainQuarantine(quarantine: string, budgets: SweepBudgets, isDisposed: () => boolean, result: SweepResult): Promise<void> {
+  const deadline = Date.now() + budgets.drainMs
+  let ops = 0
+  const tick = async (): Promise<void> => {
+    if (++ops % 64 === 0) await yieldToLoop()
+  }
+  const expired = (): boolean => isDisposed() || Date.now() > deadline
+  async function drainDir(dir: string): Promise<boolean> {
+    let entries
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true })
+    } catch {
+      return false
+    }
+    let complete = true
+    for (const entry of entries) {
+      if (expired()) return false
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory() && !entry.isSymbolicLink()) {
+        if (!await drainDir(full)) complete = false
+      } else {
+        try {
+          await fs.unlink(full)
+          result.drained++
+        } catch {
+          complete = false
+        }
+      }
+      await tick()
+    }
+    if (!complete) return false
+    try {
+      await fs.rmdir(dir)
+      result.drained++
+      return true
+    } catch {
+      return false
+    }
+  }
+  let top
+  try {
+    top = await fs.readdir(quarantine, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of top) {
+    if (expired()) return
+    const full = path.join(quarantine, entry.name)
+    if (entry.isDirectory() && !entry.isSymbolicLink()) {
+      await drainDir(full)
+    } else {
+      try {
+        await fs.unlink(full)
+        result.drained++
+      } catch {
+        // leave for the next sweep
+      }
+    }
+  }
+}
+
 /**
  * Run one serialized sweep over the scratch root.
- * @param deps - root identity, liveness facts, budgets, and seams.
+ * @param deps - root identity, liveness facts, session clock, budgets, and seams.
  * @returns the structured result; never throws for per-entry failures.
  */
 export async function runSweep(deps: SweepDeps): Promise<SweepResult> {
@@ -186,6 +292,7 @@ export async function runSweep(deps: SweepDeps): Promise<SweepResult> {
     scanned: 0,
     candidates: [],
     deleted: [],
+    drained: 0,
     skipped: {},
     deferred: 0,
     errors: [],
@@ -216,12 +323,29 @@ export async function runSweep(deps: SweepDeps): Promise<SweepResult> {
     return finish()
   }
 
+  // Without the persistence authority no idle judgment is possible: report
+  // only, never fall back to guessing from file timestamps.
+  if (!deps.sessionClock) {
+    result.rootError = 'persistence-unavailable'
+    return finish()
+  }
+
   let entries
   try {
     entries = await fs.readdir(deps.root, { withFileTypes: true })
   } catch {
     result.rootError = 'root-unreadable'
     return finish()
+  }
+
+  const quarantine = path.join(deps.root, QUARANTINE_NAME)
+  if (!deps.dryRun) {
+    try {
+      await fs.mkdir(quarantine, { recursive: true })
+    } catch {
+      result.rootError = 'quarantine-unavailable'
+      return finish()
+    }
   }
 
   for (let i = 0; i < entries.length; i++) {
@@ -278,13 +402,12 @@ export async function runSweep(deps: SweepDeps): Promise<SweepResult> {
       bump('keep')
       continue
     }
-    const usage = await scanSubtree(dir, budgets, deps.isDisposed)
-    if (usage.deferred) {
-      bump('deferred')
-      continue
-    }
-    // Future mtimes (clock jumps) count as recent activity: never delete.
-    const newest = Math.min(usage.newestMtimeMs, now)
+    // Session facts are the idle authority: the record's last activity when
+    // one exists, the marker creation time for orphans. Future timestamps
+    // (clock jumps) count as recent activity: never delete.
+    const clock = deps.sessionClock.get(marker.sessionId)
+    const basis = clock !== undefined ? clock : marker.createdAt
+    const newest = Math.min(basis, now)
     const idle = now - newest
     if (idle < idleMs) {
       bump('recent')
@@ -294,7 +417,7 @@ export async function runSweep(deps: SweepDeps): Promise<SweepResult> {
       dirName: entry.name,
       sessionId: marker.sessionId,
       idleHours: idle / 3_600_000,
-      bytes: usage.bytes,
+      clock: clock !== undefined ? 'session' : 'created',
     }
     result.candidates.push(candidate)
     if (deps.dryRun) continue
@@ -304,12 +427,30 @@ export async function runSweep(deps: SweepDeps): Promise<SweepResult> {
       bump('recheck')
       continue
     }
+    // One rename moves the whole tree out of the session namespace; the
+    // incremental drain afterwards is the only part that touches files.
+    // Renaming a directory also needs write permission on the directory
+    // itself (its '..' entry changes), so a read-only directory resists
+    // quarantine and is reported for retry, never forced.
+    const quarantineName = `${entry.name}.${started}.${result.deleted.length}`
     try {
-      rmSync(dir, { recursive: true, force: false, maxRetries: 2, retryDelay: 100 })
+      renameSync(dir, path.join(quarantine, quarantineName))
       result.deleted.push(entry.name)
+      const logged = await appendLedger(deps.root, {
+        at: Date.now(),
+        dirName: entry.name,
+        sessionId: marker.sessionId,
+        clock: candidate.clock,
+        idleHours: Math.round(candidate.idleHours),
+        quarantine: quarantineName,
+      })
+      if (!logged) result.errors.push({ dirName: entry.name, message: 'ledger-append-failed' })
     } catch (error) {
       result.errors.push({ dirName: entry.name, message: error instanceof Error ? error.message : String(error) })
     }
+  }
+  if (!deps.dryRun && !deps.isDisposed()) {
+    await drainQuarantine(quarantine, budgets, deps.isDisposed, result)
   }
   return finish()
 }

@@ -30,7 +30,8 @@ import { isManagedDirName } from './paths.js'
 import { buildContext, buildPrompt } from './prompt.js'
 import { resolveVerdict } from './policy.js'
 import { initRoot, inspectRoot, takeOverRoot, type RootStatus } from './root.js'
-import { runSweep, scanSubtree, hasKeepFile, type SweepResult } from './sweep.js'
+import { runSweep, scanSubtree, hasKeepFile, QUARANTINE_NAME, type SweepResult } from './sweep.js'
+import type SessionPersistence from '@deepseek-ai/dsh-session-persistence'
 import { createStatusTool, STATUS_BUDGETS, type StatusValue } from './status-tool.js'
 import { createWorkdirManager } from './workdir.js'
 
@@ -301,6 +302,12 @@ export function apply(ctx: Context, config: Config): void {
     }
     if (oldest !== undefined) value.usage.oldestMtimeMs = oldest
     if (newest !== undefined) value.usage.newestMtimeMs = newest
+    try {
+      const q = await fs.readdir(path.join(resolved.root, QUARANTINE_NAME))
+      value.quarantine = { entries: q.length }
+    } catch {
+      value.quarantine = { entries: 0 }
+    }
     const last = state.lastSweep
     if (last) {
       value.lastSweep = {
@@ -310,6 +317,7 @@ export function apply(ctx: Context, config: Config): void {
         scanned: last.scanned,
         candidateCount: last.candidates.length,
         deletedCount: last.deleted.length,
+        drained: last.drained,
         deferred: last.deferred,
         skipped: { ...last.skipped },
         errorCount: last.errors.length,
@@ -357,7 +365,7 @@ export function apply(ctx: Context, config: Config): void {
       if (!state.cleanupSupported) {
         state.lastSweep = {
           at: Date.now(), durationMs: 0, dryRun: !config.autoCleanup.get(), scanned: 0,
-          candidates: [], deleted: [], skipped: {}, deferred: 0, errors: [],
+          candidates: [], deleted: [], drained: 0, skipped: {}, deferred: 0, errors: [],
           rootError: 'platform-unsupported',
         }
         return
@@ -381,7 +389,7 @@ export function apply(ctx: Context, config: Config): void {
       if (status.state === 'disabled' || status.token === undefined) {
         state.lastSweep = {
           at: Date.now(), durationMs: 0, dryRun: !config.autoCleanup.get(), scanned: 0,
-          candidates: [], deleted: [], skipped: {}, deferred: 0, errors: [],
+          candidates: [], deleted: [], drained: 0, skipped: {}, deferred: 0, errors: [],
           rootError: status.reason ?? 'unknown',
         }
         logger.warn(`sweep skipped: root ${status.reason ?? 'unknown'}`)
@@ -410,6 +418,31 @@ export function apply(ctx: Context, config: Config): void {
       const grace = applyIdleGrace(state.prevIdleHours, currentIdle, state.graceUntil, Date.now(), IDLE_GRACE_MS)
       state.prevIdleHours = grace.prevIdle
       state.graceUntil = grace.graceUntil
+      // Session-facts authority: one bulk persistence observation per sweep.
+      // The artifact mtime is the session's last activity; an unmaterialized
+      // record falls back to its creation time. Without the service the
+      // engine reports only (fail closed).
+      let sessionClock: Map<string, number> | undefined
+      const persistence = ctx.get('sessionPersistence') as SessionPersistence | undefined
+      if (persistence) {
+        try {
+          sessionClock = new Map()
+          for (const snap of await persistence.list()) {
+            let last = snap.header.createdAt
+            if (snap.location) {
+              try {
+                last = (await fs.stat(snap.location.path)).mtimeMs
+              } catch {
+                // artifact vanished: creation time is the remaining fact
+              }
+            }
+            sessionClock.set(String(snap.header.id), last)
+          }
+        } catch (error) {
+          sessionClock = undefined
+          logger.warn(`session clock unavailable: ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
       const result = await runSweep({
         root: resolved.root,
         rootToken: status.token,
@@ -420,9 +453,10 @@ export function apply(ctx: Context, config: Config): void {
         terminalActiveIds: terminalActive,
         isDisposed: () => state.disposed,
         isLiveSessionNow: id => ctx.sessions.get(SessionId(id)) !== undefined,
+        sessionClock,
       })
       state.lastSweep = result
-      logger.info(`sweep: scanned=${result.scanned} candidates=${result.candidates.length} deleted=${result.deleted.length} deferred=${result.deferred} dryRun=${result.dryRun} durationMs=${result.durationMs}${result.rootError ? ` rootError=${result.rootError}` : ''}`)
+      logger.info(`sweep: scanned=${result.scanned} candidates=${result.candidates.length} deleted=${result.deleted.length} drained=${result.drained} deferred=${result.deferred} dryRun=${result.dryRun} durationMs=${result.durationMs}${result.rootError ? ` rootError=${result.rootError}` : ''}`)
     } catch (error) {
       logger.warn(`sweep failed: ${error instanceof Error ? error.message : String(error)}`)
     } finally {

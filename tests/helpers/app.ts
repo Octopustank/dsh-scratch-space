@@ -11,6 +11,8 @@ import SandboxPolicyService from '@deepseek-ai/dsh-sandbox-policy'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import LocalSandboxProvider from '@deepseek-ai/dsh-sandbox-local'
 import SandboxBashExecutor from '@deepseek-ai/dsh-bash-sandbox'
+import * as JsonlPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
+import { makeTempDir, removeTempDir } from './temp.js'
 import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
 
 export interface PolicyOptions {
@@ -27,6 +29,11 @@ export interface PolicyOptions {
 export async function buildApp(policy?: PolicyOptions): Promise<Context> {
   const ctx = new Context()
   await ctx.plugin(TimerService)
+  // Real persistence backend so the cleaner's session-facts authority is
+  // exercised; its temp root is removed when the app fiber disposes.
+  const persistenceRoot = makeTempDir('scratch-persist-')
+  await ctx.plugin(JsonlPersistence, { root: persistenceRoot })
+  ctx.effect(() => () => removeTempDir(persistenceRoot))
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)

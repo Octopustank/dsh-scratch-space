@@ -42,6 +42,11 @@ describe('renderStatus', () => {
   it('reports when no sessions are kept', () => {
     expect(renderStatus(full)).toContain('Kept sessions: none')
   })
+  it('renders the quarantine backlog and drained count', () => {
+    const text = renderStatus({ ...full, quarantine: { entries: 2 }, lastSweep: { ...full.lastSweep!, drained: 5 } })
+    expect(text).toContain('Quarantine: 2')
+    expect(text).toContain('drained=5')
+  })
   it('handles agentless calls and missing sweeps', () => {
     const text = renderStatus({ ...full, session: undefined, parentWork: undefined, lastSweep: undefined, children: [], warnings: [] })
     expect(text).toContain('agentless')

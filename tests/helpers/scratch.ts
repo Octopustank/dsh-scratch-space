@@ -5,13 +5,13 @@ import { OWNER_MARKER_NAME, writeMarkerJson, type OwnerMarker } from '../../src/
 import { sessionDirName } from '../../src/paths.js'
 
 /** Create one session directory with a valid marker and a controlled age. */
-export function makeSessionDir(root: string, id: string, opts: { ageHours?: number; keep?: 'dot' | 'upper'; corruptMarker?: boolean; parentSession?: string; future?: boolean } = {}): string {
+export function makeSessionDir(root: string, id: string, opts: { ageHours?: number; createdHoursAgo?: number; keep?: 'dot' | 'upper'; corruptMarker?: boolean; parentSession?: string; future?: boolean } = {}): string {
   const dirName = sessionDirName(id)
   const dir = join(root, dirName)
   mkdirSync(dir, { mode: 0o700 })
   const marker: OwnerMarker = {
     kind: 'dsh-scratch-space-owner', version: 1, sessionId: id, dirName,
-    createdAt: Date.now(), token: randomUUID(),
+    createdAt: Date.now() - (opts.createdHoursAgo ?? opts.ageHours ?? 48) * 3_600_000, token: randomUUID(),
   }
   if (opts.parentSession) marker.parentSession = opts.parentSession
   if (opts.corruptMarker) {

@@ -18,7 +18,7 @@ import { dshCachePath, expandHomePath, resolveDshHome } from '@deepseek-ai/dsh-h
 export interface Config {
   /** Scratch root: an absolute path or a `~`-prefixed path. Omitted uses `<dsh cache>/scratch/<profile>`. */
   root?: string
-  /** Hours without any write in a session subtree before its directory becomes a cleanup candidate (1–8760). */
+  /** Hours of session inactivity before its directory becomes a cleanup candidate; a directory with no session record ages by creation time under the same window (1–8760). */
   idleHours: Volatile<number>
   /** Hours between cleanup sweeps (1–8760). */
   sweepHours: Volatile<number>
@@ -29,7 +29,7 @@ export interface Config {
 /** Load-time validation schema. Defaults live here, not in the implementation. */
 export const Config = Schema.object({
   root: Schema.string().pattern(/^(\/|~(\/|$))/).description('Scratch root directory (absolute or ~-prefixed). Default: ~/.dsh/cache/scratch/<profile>'),
-  idleHours: Schema.number().min(1).max(8760).step(1).description('最长保留时间（小时）：目录里最后一次写入距今超过这个时长，才成为清理候选').default(24).volatile(),
+  idleHours: Schema.number().min(1).max(8760).step(1).description('保留时长（小时）：会话最后活动距今超过这个时长即清理其目录；查无会话记录的目录按创建时间适用同样时长').default(24).volatile(),
   sweepHours: Schema.number().min(1).max(8760).step(1).description('清理扫描间隔（小时）').default(24).volatile(),
   autoCleanup: Schema.boolean().description('启用自动清理：关闭后只记录候选目录，不实际删除').default(true).volatile(),
 })
