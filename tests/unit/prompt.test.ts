@@ -2,35 +2,30 @@ import { describe, expect, it } from 'vitest'
 import { buildContext, buildPrompt } from '../../src/prompt.js'
 
 describe('buildPrompt (session-stable section)', () => {
-  it('states the convention without any per-session fact', () => {
-    const text = buildPrompt(168)
+  it('is a pure constant carrying only actionable conventions', () => {
+    const text = buildPrompt()
+    expect(buildPrompt()).toBe(text)
     expect(text).toContain('Scratch workspace')
     expect(text).toContain('runtime context')
     expect(text).toContain('literal path')
     expect(text).toContain('one-shot bash/pwsh')
     expect(text).toContain('never in the project or under `/tmp`')
-    expect(text).toContain('168 hours')
-    expect(text).toContain('inactive')
-    expect(text).toContain('creation')
-    expect(text).toContain('recreated empty')
-    expect(text).toContain('.keep')
-    expect(text).toContain('workdir_status')
-    expect(text).not.toContain('$DSH_PARENT_WORK')
-  })
-  it('requires deliverables to leave scratch with a communicated location', () => {
-    const text = buildPrompt(24)
     expect(text).toContain('not a deliverable location')
     expect(text).toContain('another path the user can access')
     expect(text).toContain('tell the user where it is')
+    expect(text).toContain('cleaned automatically')
+    expect(text).toContain('recreated empty')
+    expect(text).toContain('.keep')
+    expect(text).toContain('long-running task that writes rarely')
   })
-  it('reflects configured idle hours with correct pluralization', () => {
-    expect(buildPrompt(1)).toContain('1 hour,')
-    expect(buildPrompt(48)).toContain('48 hours')
-  })
-  it('is a pure function of profile-wide config, never of the caller', () => {
-    // The fork cache contract: two sessions under one config cannot diverge
-    // here, so a fork's inherited system node never needs re-baselining.
-    expect(buildPrompt(168)).toBe(buildPrompt(168))
+  it('leaves the cleanup mechanism to user-facing docs', () => {
+    const text = buildPrompt()
+    // Retention clocks and status-tool pointers change no agent decision.
+    expect(text).not.toContain('inactive')
+    expect(text).not.toContain('creation')
+    expect(text).not.toContain('hours')
+    expect(text).not.toContain('workdir_status')
+    expect(text).not.toContain('$DSH_PARENT_WORK')
   })
 })
 
@@ -42,10 +37,10 @@ describe('buildContext (per-session facts)', () => {
     isFork: false,
     workPath: '/tmp/dsh-scratch-test/session-abc',
   }
-  it('names the resolved scratch path and the literal-path rule', () => {
+  it('names the scratch path as a fact, without restating conventions', () => {
     const text = buildContext(writable)
     expect(text).toContain('`/tmp/dsh-scratch-test/session-abc`')
-    expect(text).toContain('literal path')
+    expect(text).not.toContain('literal path')
     expect(text).not.toContain('$DSH_PARENT_WORK')
     expect(text).not.toContain('fork')
   })
@@ -55,7 +50,6 @@ describe('buildContext (per-session facts)', () => {
     expect(text).toContain('new and empty')
     expect(text).not.toContain('source session')
     expect(text).not.toContain('ask the user')
-    expect(text).toContain('`/tmp/dsh-scratch-test/session-abc`')
   })
   it('adds parent guidance only for subagent children', () => {
     const text = buildContext({ ...writable, hasParentWork: true })

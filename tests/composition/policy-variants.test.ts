@@ -52,7 +52,7 @@ describe('policy variants', () => {
     expect(renderPrompt(assembly)).toContain('Scratch workspace')
     expect(renderPrompt(assembly)).not.toContain(dir)
     expect(renderContextSnapshot(assembly)).toContain('this session\'s scratch is `' + dir + '`')
-    expect(renderContextSnapshot(assembly)).toContain('literal path')
+    expect(renderPrompt(assembly)).toContain('literal path')
     const definition = ctx.tools.get('workdir_status')!
     const value = await definition.execute({}, { agent: agentFor(session), signal: new AbortController().signal } as ToolRunContext) as StatusValue
     expect(value.session?.writable).toBe(true)

@@ -167,7 +167,7 @@ export function apply(ctx: Context, config: Config): void {
     name: 'scratch-space',
     order: ctx.systemPrompt.getSectionOrder('FILE_REFERENCE'),
     interpolate: false,
-    text: () => buildPrompt(config.idleHours.get()),
+    text: () => buildPrompt(),
   }), 'scratch-space:prompt')
 
   // Runtime context: per-session scratch facts, appended to history only when
