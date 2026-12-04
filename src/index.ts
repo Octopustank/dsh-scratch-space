@@ -237,7 +237,7 @@ export function apply(ctx: Context, config: Config): void {
       sweepHours: config.sweepHours.get(),
       children: [],
       kept: [],
-      usage: { dirCount: 0, totalBytes: 0, truncated: false },
+      usage: { dirCount: 0, totalDirCount: 0, totalBytes: 0, truncated: false },
       warnings: [...state.warnings],
     }
     if (session) {
@@ -259,15 +259,17 @@ export function apply(ctx: Context, config: Config): void {
       }
     }
     const deadline = Date.now() + STATUS_BUDGETS.totalMs
-    let entries: Dirent[] = []
+    let entries: Dirent[] | undefined
     try {
       entries = await fs.readdir(resolved.root, { withFileTypes: true })
     } catch {
       value.usage.truncated = true
     }
+    const managedEntries = entries?.filter(entry => entry.isDirectory() && !entry.isSymbolicLink() && isManagedDirName(entry.name)) ?? []
+    if (entries !== undefined) value.usage.totalDirCount = managedEntries.length
     let oldest: number | undefined
     let newest: number | undefined
-    for (const entry of entries) {
+    for (const entry of managedEntries) {
       if (exec.signal.aborted) throw exec.signal.reason ?? new Error('workdir_status aborted')
       if (Date.now() > deadline || value.usage.dirCount >= STATUS_BUDGETS.maxDirs) {
         value.usage.truncated = true

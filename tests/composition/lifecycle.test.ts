@@ -146,6 +146,19 @@ describe('agentless and bounded status', () => {
     }
   })
 
+  it('reports total directory count when the status scan reaches its cap', async () => {
+    const s = await scenario()
+    try {
+      for (let i = 0; i < 501; i++) makeSessionDir(s.scratchRoot, `extra-${i}`)
+      const value = await s.status()
+      expect(value.usage.truncated).toBe(true)
+      expect(value.usage.dirCount).toBe(500)
+      expect(value.usage.totalDirCount).toBeGreaterThanOrEqual(501)
+    } finally {
+      await s.cleanup()
+    }
+  })
+
   it('grants a session created after load before its first execution', async () => {
     const s = await scenario()
     try {

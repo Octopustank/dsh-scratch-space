@@ -31,6 +31,8 @@ export interface StatusValue {
   kept: { sessionId: string; dirName: string; bytes: number; newestMtimeMs: number; parentSession?: string }[]
   usage: {
     dirCount: number
+    /** Managed session directories visible under the root, when the root listing was readable. */
+    totalDirCount?: number
     totalBytes: number
     oldestMtimeMs?: number
     newestMtimeMs?: number
@@ -122,6 +124,7 @@ const statusSchema = {
       required: true,
       properties: {
         dirCount: { type: 'number', required: true },
+        totalDirCount: { type: 'number' },
         totalBytes: { type: 'number', required: true },
         oldestMtimeMs: { type: 'number' },
         newestMtimeMs: { type: 'number' },
@@ -201,7 +204,10 @@ export function renderStatus(value: StatusValue): string {
     lines.push('Kept sessions: none')
   }
   const u = value.usage
-  lines.push(`Usage: ${u.dirCount} session dirs, ${formatBytes(u.totalBytes)}${u.truncated ? ' (partial, budget reached)' : ''}`)
+  const dirCount = u.totalDirCount !== undefined && u.totalDirCount !== u.dirCount
+    ? `${u.dirCount} of ${u.totalDirCount}`
+    : `${u.dirCount}`
+  lines.push(`Usage: ${dirCount} session dirs, ${formatBytes(u.totalBytes)}${u.truncated ? ' (partial, budget reached)' : ''}`)
   if (value.quarantine) {
     lines.push(`Quarantine: ${value.quarantine.entries} entries awaiting incremental deletion`)
   }

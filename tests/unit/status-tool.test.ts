@@ -62,6 +62,11 @@ describe('renderStatus', () => {
     expect(text).toContain('unsupported')
     expect(text).toContain('symlink')
   })
+  it('reports the total directory count when the scan is truncated', () => {
+    const text = renderStatus({ ...full, usage: { ...full.usage, dirCount: 2, totalDirCount: 9, truncated: true } })
+    expect(text).toContain('2 of 9 session dirs')
+    expect(text).toContain('partial')
+  })
   it('renders sweep root errors and aborted sweeps', () => {
     const text = renderStatus({ ...full, lastSweep: { ...full.lastSweep!, rootError: 'root-marker-mismatch', aborted: true } })
     expect(text).toContain('rootError=root-marker-mismatch')

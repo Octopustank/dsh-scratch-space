@@ -2,10 +2,12 @@
  * Idle-based cleanup engine. Deletion decisions use session facts, not file
  * walks: a live session protects its directory, a persisted record supplies
  * the session's last activity, and a directory whose session record is gone
- * is an orphan aged by its owner-marker creation time. Every deletion is
- * gated by marker identity, directory identity (dev/ino), path containment,
- * and liveness re-checks, then moves the directory into a root-level
- * quarantine with one rename; quarantine contents are drained incrementally
+ * is an orphan aged by its owner-marker creation time. A directory that
+ * contains nothing but its owner marker is reclaimed without waiting for
+ * idle time. Every deletion is gated by marker identity, directory identity
+ * (dev/ino), path containment, and liveness re-checks, then moves the
+ * directory into a root-level quarantine with one rename; quarantine
+ * contents are drained incrementally
  * under budget so no synchronous tree deletion can block the host event
  * loop. Any doubt keeps the directory: the engine reports and moves on,
  * never guesses.
@@ -29,6 +31,8 @@ export interface SweepCandidate {
   idleHours: number
   /** Which clock established idleness: the session record or the marker creation time. */
   clock: 'session' | 'created'
+  /** Present when the directory contains nothing but its owner marker. */
+  reason?: 'empty'
 }
 
 /** Structured outcome of one sweep, consumed by logs and the status tool. */
@@ -169,6 +173,16 @@ export async function hasKeepFile(dir: string): Promise<boolean> {
   return false
 }
 
+/** Whether a session directory contains nothing but its owner marker. */
+async function isEmptySessionDir(dir: string): Promise<boolean> {
+  try {
+    const entries = await fs.readdir(dir, { withFileTypes: true })
+    return entries.length > 0 && entries.every(entry => entry.name === OWNER_MARKER_NAME)
+  } catch {
+    return false
+  }
+}
+
 /**
  * Final identity re-verification immediately before one deletion.
  * @returns true only when every identity and liveness fact still holds.
@@ -186,6 +200,7 @@ async function verifyForDelete(deps: SweepDeps, dir: string, candidate: SweepCan
     if (!rootMarker || rootMarker.token !== deps.rootToken) return false
     if (deps.isLiveSessionNow(candidate.sessionId)) return false
     if (await hasKeepFile(dir)) return false
+    if (candidate.reason === 'empty' && !await isEmptySessionDir(dir)) return false
     return true
   } catch {
     return false
@@ -409,7 +424,8 @@ export async function runSweep(deps: SweepDeps): Promise<SweepResult> {
     const basis = clock !== undefined ? clock : marker.createdAt
     const newest = Math.min(basis, now)
     const idle = now - newest
-    if (idle < idleMs) {
+    const empty = await isEmptySessionDir(dir)
+    if (!empty && idle < idleMs) {
       bump('recent')
       continue
     }
@@ -418,6 +434,7 @@ export async function runSweep(deps: SweepDeps): Promise<SweepResult> {
       sessionId: marker.sessionId,
       idleHours: idle / 3_600_000,
       clock: clock !== undefined ? 'session' : 'created',
+      ...(empty ? { reason: 'empty' as const } : {}),
     }
     result.candidates.push(candidate)
     if (deps.dryRun) continue
@@ -443,6 +460,7 @@ export async function runSweep(deps: SweepDeps): Promise<SweepResult> {
         clock: candidate.clock,
         idleHours: Math.round(candidate.idleHours),
         quarantine: quarantineName,
+        ...(candidate.reason !== undefined ? { reason: candidate.reason } : {}),
       })
       if (!logged) result.errors.push({ dirName: entry.name, message: 'ledger-append-failed' })
     } catch (error) {

@@ -359,6 +359,43 @@ describe('runSweep rename and incremental drain', () => {
   })
 })
 
+describe('runSweep empty directories', () => {
+  it('removes an empty recent directory without waiting for idle time', async () => {
+    const { root, token, cleanup } = setup()
+    try {
+      const dir = makeSessionDir(root, 'empty-1', { createdHoursAgo: 0 })
+      rmSync(join(dir, 'probe.txt'))
+      const result = await runSweep(makeDeps(root, token, { dryRun: false }))
+      expect(result.deleted).toEqual([sessionDirName('empty-1')])
+      expect(existsSync(dir)).toBe(false)
+      const ledger = readFileSync(join(root, LEDGER_NAME), 'utf8').trim().split('\n').map(l => JSON.parse(l))
+      expect(ledger[0]).toMatchObject({ sessionId: 'empty-1', reason: 'empty' })
+    } finally {
+      cleanup()
+    }
+  })
+  it('keeps empty directories that are live or have a keep file', async () => {
+    const { root, token, cleanup } = setup()
+    try {
+      const live = makeSessionDir(root, 'live-empty', { createdHoursAgo: 0 })
+      const kept = makeSessionDir(root, 'keep-empty', { createdHoursAgo: 0, keep: 'dot' })
+      rmSync(join(live, 'probe.txt'))
+      rmSync(join(kept, 'probe.txt'))
+      const result = await runSweep(makeDeps(root, token, {
+        dryRun: false,
+        liveSessionIds: new Set(['live-empty']),
+      }))
+      expect(result.deleted).toHaveLength(0)
+      expect(result.skipped['live']).toBe(1)
+      expect(result.skipped['keep']).toBe(1)
+      expect(existsSync(live)).toBe(true)
+      expect(existsSync(kept)).toBe(true)
+    } finally {
+      cleanup()
+    }
+  })
+})
+
 describe('runSweep root verification and budgets', () => {
   it('stops on a root marker mismatch without scanning', async () => {
     const { root, cleanup } = setup()
