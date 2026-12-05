@@ -71,7 +71,7 @@ dsh plugin --profile <name> add dsh-scratch-space
 左下角设置 →「临时工作区」。
 
 > [!IMPORTANT]
-> **修改保留时长后，5 分钟内不会执行清理。**这是为避免误操作设置的缓冲期：期间扫描只记录、不删除，5 分钟后才按新值执行清理。
+> **修改保留时长后，5 分钟内不会执行清理**。这是为避免误操作设置的缓冲期：期间扫描只记录、不删除，5 分钟后才按新值执行清理。
 
 - **自动清理**：开关。关闭后只记录"哪些目录该删"，不真删；下方选项随之禁用。
 - **保留时长**：预设 1天 / 3天 / 7天，或自定义任意时长。
@@ -92,9 +92,9 @@ dsh plugin --profile <name> add dsh-scratch-space
 
 - **Windows/macOS 兼容性**：清理逻辑跨平台一致，删除前的身份/路径复核在三个平台同样生效。Windows/macOS 目前只有 mock 单测覆盖，真机验证待补。
 
-  > [!IMPORTANT]
-  >
-  > Windows/macOS 目前还有待测试
+> [!IMPORTANT]
+>
+> Windows/macOS 目前还有待测试
 
 - `$DSH_WORK` 只注入一次性 bash/pwsh 调用；持久终端会话和 run_code 的 Node 进程里没有这个变量。运行时上下文快照会直接给出本会话 scratch 的绝对路径，不依赖这个环境变量。
 - 不做 `TMPDIR` 重定向、配额、回收站、跨 profile 共享。keep 状态靠 `workdir_status` 查询，无常驻面板。
