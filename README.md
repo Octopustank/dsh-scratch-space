@@ -2,6 +2,8 @@
 
 给 DeepSeek Harness（dsh）的每个会话一个专属的临时工作目录：Agent 可以把中间文件写进 `$DSH_WORK`，而非散落各处，插件负责按空闲时间自动清理。
 
+A per-session scratch workspace for DeepSeek Harness: agents write intermediate files to `$DSH_WORK` instead of scattering them, and the plugin cleans them up after they have been idle.
+
 显示名 Scratch Space（临时工作区）。
 
 > [!IMPORTANT]
