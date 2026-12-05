@@ -4,6 +4,9 @@
 
 显示名 Scratch Space（临时工作区）。
 
+> [!IMPORTANT]
+> Windows 和 macOS 尚未做真机测试；如果遇到问题或有验证结果，欢迎在 [Issues](https://github.com/Octopustank/dsh-scratch-space/issues) 反馈。
+
 ## 为什么需要
 
 模型干活时会产生大量中间文件：探针脚本、临时输出、下载的样本、试错产物。没有指定去处时，它们通常落在两个糟糕的地方：
