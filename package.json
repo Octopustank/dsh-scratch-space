@@ -123,5 +123,13 @@
     "temporary-files"
   ],
   "author": "octopustank <octopustank@foxmail.com>",
-  "license": "MulanPSL-2.0"
+  "license": "MulanPSL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Octopustank/dsh-scratch-space.git"
+  },
+  "homepage": "https://github.com/Octopustank/dsh-scratch-space#readme",
+  "bugs": {
+    "url": "https://github.com/Octopustank/dsh-scratch-space/issues"
+  }
 }

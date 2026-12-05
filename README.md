@@ -1,6 +1,6 @@
 # dsh-scratch-space
 
-给 DeepSeek Harness（dsh）的每个会话一个专属的临时工作目录：Agent 可以把中间文件写进`$DSH_WORK`，而非散落各处，插件负责按空闲时间自动清理。
+给 DeepSeek Harness（dsh）的每个会话一个专属的临时工作目录：Agent 可以把中间文件写进 `$DSH_WORK`，而非散落各处，插件负责按空闲时间自动清理。
 
 显示名 Scratch Space（临时工作区）。
 
@@ -23,7 +23,7 @@
 dsh plugin --profile <name> add dsh-scratch-space
 ```
 
-未发布到 npm 时用本地包：`dsh plugin --profile <name> add ./dsh-scratch-space-<版本>.tgz`。
+未发布到 npm 时，先按「开发」一节构建并用 `pnpm pack` 生成 `dsh-scratch-space-<版本>.tgz`，再执行 `dsh plugin --profile <name> add ./dsh-scratch-space-<版本>.tgz`。
 
 **2. 验证生效：**
 
@@ -39,12 +39,13 @@ dsh plugin --profile <name> add dsh-scratch-space
 - **状态可查**：`workdir_status` 报告根目录健康、当前会话目录、占用统计（扫描不完整时标明已扫数量和总目录数）、上次清理结果，以及哪些目录被 `.keep` 固定。
 - **设置页**：设置里的「临时工作区」页可调自动清理开关、保留时长与扫描间隔，不必手改配置文件；修改保留时长后有 5 分钟缓冲期，期间不会执行清理（见下方说明）。
 - **提示词自适应**：会话 read-only 或根不可用时，提示词不指示模型去写，而是说明原因。
+- **fork 缓存友好**：系统提示段跨会话保持稳定，路径等每会话事实只放在运行时上下文；fork 不会重写父会话的提示节点，继承的前缀缓存不会失效。
 
 ## 用法
 
 模型侧的约定（插件写进系统提示与运行时上下文，这里供使用者了解）：
 
-- 运行时上下文快照会直接给出本会话 scratch 的绝对路径；write/edit 和 `run_code` 里用这个字面路径，不要依赖 `process.env.DSH_WORK`。系统提示只保留跨会话稳定的通用约定，不写具体路径，fork 继承的前缀缓存因此不受影响。
+- 运行时上下文快照会直接给出本会话 scratch 的绝对路径；write/edit 和 `run_code` 里用这个字面路径，不要依赖 `process.env.DSH_WORK`。系统提示只保留跨会话稳定的通用约定，不写具体路径。
 - bash/pwsh 里可以继续用 `$DSH_WORK`：`python probe.py > "$DSH_WORK/out.txt"`。它只在这个一次性 shell 环境里有值，持久终端和 `run_code` 进程里没有。
 - 要交给用户的成果移出 scratch：放到工作区或用户能访问的路径，并告诉用户具体位置。scratch 里的东西不算交付物，会被清理。
 - 豁免清理：在目录里放 `.keep` 或 `KEEP` 文件（`touch "$DSH_WORK/.keep"`）。典型场景是会话已结束但任务还在跑、写入间隔超过空闲窗口的长任务，或想保留的失败现场。活跃会话本来就受保护，正常流程用不到它。
@@ -116,13 +117,14 @@ pnpm run build
 pnpm run typecheck
 pnpm test
 pnpm run test:coverage
+pnpm pack
 ```
 
 host 半为 TS（`src/*.ts`），客户端半为手写浏览器 factory（`src/client.js`）；测试在 `tests/`。开发约定见 `AGENTS.md`，设计文档在 `plans/`（gitignored）。
 
 ## 兼容
 
-- 开发并验证于 DSH `0.2.2-rc.5`；按会话注册可写授权需要该版本起的 `sandboxPolicy.registerWritableRoot`。`engines.dsh`：`>=0.2.2-rc.5 <0.2.3-0`。
+- 开发并验证于 DSH `0.2.2-rc.5`；按会话注册可写授权需要该版本起的 `sandboxPolicy.registerWritableRoot`。`engines.dsh`：`>=0.2.2-rc.5 <0.2.4-0`；0.2.3-alpha.2 也按兼容处理。
 - 运行时零自有依赖，宿主包走 peerDependencies。
 
 ## License
