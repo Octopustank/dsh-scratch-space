@@ -17,13 +17,13 @@
 
 ## 快速开始
 
-**1. 安装到 profile：**
+**1. 安装到 profile（npm）：**
 
 ```sh
 dsh plugin --profile <name> add dsh-scratch-space
 ```
 
-未发布到 npm 时，先按「开发」一节构建并用 `pnpm pack` 生成 `dsh-scratch-space-<版本>.tgz`，再执行 `dsh plugin --profile <name> add ./dsh-scratch-space-<版本>.tgz`。
+从源码安装时，先按「开发」一节构建并用 `pnpm pack` 生成 `dsh-scratch-space-<版本>.tgz`，再执行 `dsh plugin --profile <name> add ./dsh-scratch-space-<版本>.tgz`。也可以在 [GitHub Releases](https://github.com/Octopustank/dsh-scratch-space/releases) 下载同版本打包文件。
 
 **2. 验证生效：**
 
