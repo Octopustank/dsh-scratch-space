@@ -44,6 +44,11 @@ describe('Config schema', () => {
     expect(validate({ root: '~' }).issues).toBeUndefined()
     expect(validate({ root: '~/x' }).issues).toBeUndefined()
   })
+  it('accepts Windows drive, tilde-backslash, and UNC roots', () => {
+    for (const root of ['C:\\scratch-root', 'C:/scratch-root', '~\\scratch-root', '\\\\server\\share\\scratch']) {
+      expect(validate({ root }).issues).toBeUndefined()
+    }
+  })
   it('rejects wrong types', () => {
     expect(validate({ autoCleanup: 'yes' }).issues).toBeDefined()
     expect(validate({ idleHours: '24' }).issues).toBeDefined()
@@ -78,5 +83,8 @@ describe('resolveConfig', () => {
   it('refuses non-integer numeric fields even if bypassing the schema', () => {
     expect(() => resolveConfig(cfg({ idleHours: vol(1.5) }))).toThrow(/integers/)
     expect(() => resolveConfig(cfg({ sweepHours: vol(24.5) }))).toThrow(/integers/)
+  })
+  it('refuses a relative root even if bypassing the schema', () => {
+    expect(() => resolveConfig(cfg({ root: 'relative/path' }))).toThrow(/absolute/)
   })
 })

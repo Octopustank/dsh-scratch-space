@@ -28,7 +28,7 @@ export interface Config {
 
 /** Load-time validation schema. Defaults live here, not in the implementation. */
 export const Config = Schema.object({
-  root: Schema.string().pattern(/^(\/|~(\/|$))/).description('Scratch root directory (absolute or ~-prefixed). Default: ~/.dsh/cache/scratch/<profile>'),
+  root: Schema.string().pattern(/^(?:~[\\/]|~$|[\\/]|[A-Za-z]:[\\/]|\\\\[^\\]+[\\/])/).description('Scratch root directory (absolute or ~-prefixed; Windows drive and UNC paths accepted). Default: ~/.dsh/cache/scratch/<profile>'),
   idleHours: Schema.number().min(1).max(8760).step(1).description('保留时长（小时）：会话最后活动距今超过这个时长即清理其目录；查无会话记录的目录按创建时间适用同样时长').default(24).volatile(),
   sweepHours: Schema.number().min(1).max(8760).step(1).description('清理扫描间隔（小时）').default(24).volatile(),
   autoCleanup: Schema.boolean().description('启用自动清理：关闭后只记录候选目录，不实际删除').default(true).volatile(),
@@ -57,6 +57,9 @@ export function resolveConfig(config: Config, profileName?: string): ResolvedCon
     throw new Error('dsh-scratch-space: idleHours and sweepHours must be integers')
   }
   const raw = config.root ?? dshCachePath('scratch', profileLabel)
+  if (config.root !== undefined && !path.isAbsolute(expandHomePath(config.root))) {
+    throw new Error(`dsh-scratch-space: root must be an absolute path or ~-prefixed: ${config.root}`)
+  }
   const expanded = path.resolve(expandHomePath(raw))
   const forbidden = new Set([
     path.parse(expanded).root,
