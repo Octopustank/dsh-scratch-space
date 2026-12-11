@@ -20,7 +20,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import * as plugin from '../../src/index.js'
 import { OWNER_MARKER_NAME, parseOwnerMarker, readMarkerJson } from '../../src/markers.js'
 import type { StatusValue } from '../../src/status-tool.js'
-import { agentFor, buildApp, SessionId } from '../helpers/app.js'
+import { agentFor, buildApp, createSession, SessionId } from '../helpers/app.js'
 import { makeTempDir, removeTempDir } from '../helpers/temp.js'
 
 describe('real composition with sandboxing bash', () => {
@@ -41,7 +41,7 @@ describe('real composition with sandboxing bash', () => {
     // each session's directory (the v0.2 behavior under test).
     ctx = await buildApp({ mode: 'workspace-write', workspaceRoot: workspace })
     // Session exists BEFORE plugin load: covers mid-session installation.
-    rootSession = ctx.sessions.create(SessionId('root-1'), { meta: { cwd: workspace } })
+    rootSession = await createSession(ctx, 'root-1', { cwd: workspace })
     pluginFiber = await ctx.plugin(plugin, { root: scratchRoot, idleHours: 24, sweepHours: 24, autoCleanup: false })
     // Create the session directory before the delayed startup sweep so the
     // sweep observably scans it and skips it as live.
@@ -147,9 +147,7 @@ describe('real composition with sandboxing bash', () => {
   })
 
   it('gives subagent children their own directory plus a parent reference', async () => {
-    const child = ctx.sessions.create(SessionId('child-1'), {
-      meta: { cwd: workspace, origin: 'subagent', parentSession: SessionId('root-1') },
-    })
+    const child = await createSession(ctx, 'child-1', { cwd: workspace, origin: 'subagent', parentSession: SessionId('root-1') })
     const env = ctx.shellEnv.collect({ agent: agentFor(child) } as ToolExecution)
     expect(env.DSH_WORK).toBe(join(scratchRoot, sessionDirName('child-1')))
     expect(env.DSH_PARENT_WORK).toBe(join(scratchRoot, sessionDirName('root-1')))
@@ -192,7 +190,7 @@ describe('real composition with sandboxing bash', () => {
   })
 
   it('grants a session created after plugin load before its first bash', async () => {
-    const late = ctx.sessions.create(SessionId('late-1'), { meta: { cwd: workspace } })
+    const late = await createSession(ctx, 'late-1', { cwd: workspace })
     const dir = join(scratchRoot, sessionDirName('late-1'))
     const policy = ctx.sandboxPolicy.resolve({ session: late })
     expect(policy.additionalWritableRoots).toContain(dir)

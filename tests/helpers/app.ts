@@ -1,11 +1,14 @@
 import { Context } from '@deepseek-ai/cordis'
 import TimerService from '@deepseek-ai/cordis-plugin-timer'
-import SessionStore, { SessionId, type Session } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
+import { SessionId, type Session, type SessionHeaderMeta } from '@deepseek-ai/dsh-session'
+import type { SessionDataCreateOptions } from '@deepseek-ai/dsh-session-data'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolsService from '@deepseek-ai/dsh-tools'
-import * as nativeExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as ToolRegistryNative from '@deepseek-ai/dsh-tool-registry-native'
 import * as shellEnv from '@deepseek-ai/dsh-shell-env'
 import SandboxPolicyService from '@deepseek-ai/dsh-sandbox-policy'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
@@ -34,12 +37,13 @@ export async function buildApp(policy?: PolicyOptions): Promise<Context> {
   const persistenceRoot = makeTempDir('scratch-persist-')
   await ctx.plugin(JsonlPersistence, { root: persistenceRoot })
   ctx.effect(() => () => removeTempDir(persistenceRoot))
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolsService)
-  await ctx.plugin(nativeExecutor)
+  await ctx.plugin(ToolRegistryNative)
   await ctx.plugin(shellEnv)
   if (policy) {
     await ctx.plugin(SandboxPolicyService, policy)
@@ -53,6 +57,24 @@ export async function buildApp(policy?: PolicyOptions): Promise<Context> {
 /** Minimal agent stand-in carrying a real store-owned session. */
 export function agentFor(session: Session): Agent {
   return { session } as unknown as Agent
+}
+
+/**
+ * Build data through `ctx.sessionData`, then publish and announce the Session
+ * the way the agent loop does: prepare, flush, enter, announce.
+ */
+export async function createSession(
+  ctx: Context,
+  id: string,
+  meta?: SessionHeaderMeta,
+  options?: SessionDataCreateOptions,
+): Promise<Session> {
+  const data = await ctx.sessionData.create(SessionId(id), meta, options)
+  const session = ctx.sessions.prepare(data, { mode: 'create' })
+  await data.flush()
+  ctx.sessions.enter(session)
+  ctx.sessions.announce(session)
+  return session
 }
 
 export { SessionId }

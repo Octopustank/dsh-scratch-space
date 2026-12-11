@@ -13,7 +13,7 @@ import type { ToolExecution, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import * as plugin from '../../src/index.js'
 import type { StatusValue } from '../../src/status-tool.js'
 import { SessionLogOffset } from '@deepseek-ai/dsh-session'
-import { agentFor, buildApp, SessionId } from '../helpers/app.js'
+import { agentFor, buildApp, createSession, SessionId } from '../helpers/app.js'
 import { sessionDirName } from '../../src/paths.js'
 import { makeTempDir, removeTempDir } from '../helpers/temp.js'
 
@@ -29,7 +29,7 @@ describe('policy variants', () => {
     mkdirSync(workspace)
     const scratchRoot = rootOverride ? rootOverride(base) : join(base, 'scratch')
     const ctx = await buildApp(policy ? { ...policy, workspaceRoot: workspace } : undefined)
-    const session = ctx.sessions.create(SessionId('s-1'), { meta: { cwd: workspace } })
+    const session = await createSession(ctx, 's-1', { cwd: workspace })
     const fiber = await ctx.plugin(plugin, { root: scratchRoot, idleHours: 24, sweepHours: 24, autoCleanup: false })
     cleanups.push(async () => {
       await fiber.dispose()
@@ -101,8 +101,8 @@ describe('policy variants', () => {
 
   it('keeps the section byte-identical across sessions and tells forks their scratch is new', async () => {
     const { ctx, session, workspace } = await variant({ mode: 'workspace-write', workspaceRoot: '' })
-    const second = ctx.sessions.create(SessionId('s-2'), { meta: { cwd: workspace } })
-    const forked = ctx.sessions.create(SessionId('fork-1'), { seed: [], inheritedEventCount: SessionLogOffset(0), meta: { cwd: workspace, isSeeded: true } })
+    const second = await createSession(ctx, 's-2', { cwd: workspace })
+    const forked = await createSession(ctx, 'fork-1', { cwd: workspace, isSeeded: true }, { seed: [], inheritedEventCount: SessionLogOffset(0) })
     const rendered: string[] = []
     for (const s of [session, second, forked]) {
       const assembly = await ctx.systemPrompt.assemble({ agent: agentFor(s), scope: agentFor(s) })

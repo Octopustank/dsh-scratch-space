@@ -8,7 +8,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import * as plugin from '../../src/index.js'
-import { buildApp, SessionId } from '../helpers/app.js'
+import { buildApp, createSession, SessionId } from '../helpers/app.js'
 import { makeSessionDir } from '../helpers/scratch.js'
 import { makeTempDir, removeTempDir } from '../helpers/temp.js'
 
@@ -47,7 +47,7 @@ describe('unload stops the cleanup timers', () => {
   it('a fresh load sweeps and deletes only the verified idle directory', async () => {
     const liveDir = makeSessionDir(scratchRoot, 'live-1', { ageHours: 48 })
     // A live session with the same id protects its directory from the sweep.
-    ctx.sessions.create(SessionId('live-1'), { meta: { cwd: workspace } })
+    await createSession(ctx, 'live-1', { cwd: workspace })
     const fiber = await ctx.plugin(plugin, { root: scratchRoot, idleHours: 24, sweepHours: 24, autoCleanup: true })
     await new Promise(resolve => setTimeout(resolve, 1_500))
     expect(existsSync(staleDir)).toBe(false)

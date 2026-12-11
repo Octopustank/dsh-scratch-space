@@ -12,7 +12,7 @@ import type { ToolExecution } from '@deepseek-ai/dsh-tools'
 import * as plugin from '../../src/index.js'
 import { ROOT_MARKER_NAME, parseRootMarker, readMarkerJson } from '../../src/markers.js'
 import type { StatusValue } from '../../src/status-tool.js'
-import { agentFor, buildApp, SessionId } from '../helpers/app.js'
+import { agentFor, buildApp, createSession, SessionId } from '../helpers/app.js'
 import { sessionDirName } from '../../src/paths.js'
 import { makeTempDir, removeTempDir } from '../helpers/temp.js'
 import { makeSessionDir } from '../helpers/scratch.js'
@@ -24,7 +24,7 @@ async function scenario(opts: { autoCleanup?: boolean } = {}) {
   mkdirSync(workspace)
   const scratchRoot = join(base, 'scratch')
   const ctx = await buildApp({ mode: 'workspace-write', workspaceRoot: workspace })
-  const session = ctx.sessions.create(SessionId('s-1'), { meta: { cwd: workspace } })
+  const session = await createSession(ctx, 's-1', { cwd: workspace })
   const fiber = await ctx.plugin(plugin, { root: scratchRoot, idleHours: 24, sweepHours: 24, autoCleanup: opts.autoCleanup ?? false })
   const cleanup = async () => {
     await fiber.dispose()
@@ -162,7 +162,7 @@ describe('agentless and bounded status', () => {
   it('grants a session created after load before its first execution', async () => {
     const s = await scenario()
     try {
-      const late = s.ctx.sessions.create(SessionId('late-1'), { meta: { cwd: s.workspace } })
+      const late = await createSession(s.ctx, 'late-1', { cwd: s.workspace })
       const dir = join(s.scratchRoot, sessionDirName('late-1'))
       const policy = s.ctx.sandboxPolicy.resolve({ session: late })
       expect(policy.additionalWritableRoots).toContain(dir)

@@ -15,7 +15,7 @@ import * as plugin from '../../src/index.js'
 import type { Config } from '../../src/config.js'
 import type { StatusValue } from '../../src/status-tool.js'
 import { makeSessionDir } from '../helpers/scratch.js'
-import { agentFor, buildApp, SessionId } from '../helpers/app.js'
+import { agentFor, buildApp, createSession, SessionId } from '../helpers/app.js'
 import { makeTempDir, removeTempDir } from '../helpers/temp.js'
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -36,7 +36,7 @@ describe('settings: live volatile config + kept visibility', () => {
     workspace = join(base, 'workspace'); mkdirSync(workspace)
     scratchRoot = join(base, 'scratch')
     ctx = await buildApp({ mode: 'workspace-write', workspaceRoot: workspace })
-    session = ctx.sessions.create(SessionId('s-1'), { meta: { cwd: workspace } })
+    session = await createSession(ctx, 's-1', { cwd: workspace })
     const spy = {
       name: plugin.name, inject: plugin.inject, Config: plugin.Config,
       apply(c: Context, config: Config) { liveConfig = config; plugin.apply(c, config) },
