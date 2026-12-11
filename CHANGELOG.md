@@ -2,7 +2,7 @@
 
 ## v0.9.3
 
-- 兼容 DSH 0.3.0-alpha.1：`engines.dsh` 与 dsh 包 peer 窗口放宽到 `>=0.2.2-rc.5 <0.3.1-0`，cordis、schemastery、cordis-plugin-timer 的 peer 覆盖 0.3.0 所用的预发布版本。
+- 版本窗口放宽到 DSH `0.3.0-alpha.1`：`engines.dsh` 与 dsh 包 peer 改成 `>=0.2.2-rc.5 <0.3.1-0`，cordis、schemastery、cordis-plugin-timer 的 peer 覆盖 0.3.0 所用的预发布版本。基线仍是 0.2.2-rc.5。
 - 设置页保留时长分段控件不再随面板变窄被压缩：控件保持自然宽度，选中高亮不再偏到文字右侧。
 - 测试跟随 0.3.0 的拆分：会话经 `ctx.sessionData` 构造并挂载 native tool registry，替换已移除的 `@deepseek-ai/dsh-tool-executor-native`。
 

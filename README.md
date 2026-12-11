@@ -129,7 +129,7 @@ host 半为 TS（`src/*.ts`），客户端半为手写浏览器 factory（`src/c
 
 ## 兼容
 
-- 开发并验证于 DSH `0.3.0-alpha.1`，0.2.2-rc.5 起可用；按会话注册可写授权需要 0.2.2-rc.5 起的 `sandboxPolicy.registerWritableRoot`。`engines.dsh`：`>=0.2.2-rc.5 <0.3.1-0`。
+- 开发并验证于 DSH `0.2.2-rc.5`；按会话注册可写授权需要该版本起的 `sandboxPolicy.registerWritableRoot`。`engines.dsh`：`>=0.2.2-rc.5 <0.3.1-0`，0.2.3-alpha.2 与 0.3.0-alpha.1 只做了版本窗口和接口适配（编译与组合测试通过），真实使用仍以 0.2.2-rc.5 为基线。
 - 运行时零自有依赖，宿主包走 peerDependencies。
 
 ## License

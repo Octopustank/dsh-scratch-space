@@ -35,13 +35,12 @@
       "platform": "web",
       "inject": ["@deepseek-ai/dsh-client-ui-settings"]
     },
-    "verifiedWith": "0.3.0-alpha.1",
+    "verifiedWith": "0.2.2-rc.5",
     "compatibility": {
       "dsh": ">=0.2.2-rc.5 <0.3.1-0",
       "dshReleases": {
         "0.2.2-rc.5": "compatible",
-        "0.2.3-alpha.2": "compatible",
-        "0.3.0-alpha.1": "compatible"
+        "0.2.3-alpha.2": "compatible"
       }
     }
   },
