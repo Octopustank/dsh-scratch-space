@@ -59,6 +59,12 @@ window.__ModuleLoader__.load({
       return h('div', { style: rowStyle, key: key },
         h('div', null, h('div', { style: titleStyle }, label), hint ? h('div', { style: descStyle }, hint) : null), control)
     }
+    // A segmented control positions its indicator by equal-column arithmetic, so
+    // a flex row must not shrink it: below the natural width the grid columns
+    // stop being equal and the indicator drifts off the selected segment.
+    function fixedWidth(control) {
+      return h('span', { style: { display: 'inline-flex', flexShrink: 0 } }, control)
+    }
     function unitOptions(t) { return [ { value: 'd', label: t('unitDay') }, { value: 'h', label: t('unitHour') } ] }
     function toHours(val, unit) { var n = Number(val); return Number.isInteger(n) && n >= 1 ? n * (unit === 'd' ? 24 : 1) : null }
     function fromHours(hours) { var u = hours % 24 === 0 ? 'd' : 'h'; return { value: String(u === 'd' ? hours / 24 : hours), unit: u } }
@@ -115,7 +121,7 @@ window.__ModuleLoader__.load({
           h('div', { style: Object.assign({}, titleStyle, { flex: '1' }) }, label),
           h('input', { type: 'number', min: 1, step: 1, value: val, disabled: disabled, style: inputStyle, 'aria-label': label,
             onChange: function (e) { onVal(e.currentTarget.value) } }),
-          h(ui.SegmentedControl, { value: unit, disabled: disabled, options: unitOptions(t), onChange: onUnit }))
+          fixedWidth(h(ui.SegmentedControl, { value: unit, disabled: disabled, options: unitOptions(t), onChange: onUnit })))
       }
       return h('div', { style: detailStyle },
         numField(t('retentionCustom'), d.iv, d.iu, function (v) { patch({ iv: d.iu === 'd' ? roundDay(v) : v }) }, function (u) { changeUnit('i', u) }),
@@ -228,7 +234,7 @@ window.__ModuleLoader__.load({
         row(t('autoCleanup'), t('autoCleanupHint'),
           h(ui.Switch, { checked: cleanupChecked, label: t('autoCleanup'), disabled: !writable || busy, onChange: onCleanup }), 'cleanup'),
         row(t('retention'), t('retentionHint'),
-          h(ui.SegmentedControl, { id: 'scratch-retention', label: t('retention'), value: segValue, disabled: disabled, options: segOptions, onChange: onSeg }), 'retention'),
+          fixedWidth(h(ui.SegmentedControl, { id: 'scratch-retention', label: t('retention'), value: segValue, disabled: disabled, options: segOptions, onChange: onSeg })), 'retention'),
         isCustom ? h(CustomDetails, { snap: snap, t: t, form: form, disabled: disabled }) : null,
         writable ? null : h('div', { style: descStyle }, t('readOnly')))
     }
