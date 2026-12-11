@@ -45,7 +45,10 @@ window.__ModuleLoader__.load({
       },
     }
 
-    var rowStyle = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px', padding: '16px 0', borderBottom: '0.5px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.2))' }
+    // The control keeps its natural width, so the row wraps instead of
+    // squeezing the text column to one character per line on narrow panels.
+    var rowStyle = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px 24px', padding: '16px 0', borderBottom: '0.5px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.2))' }
+    var rowLabelStyle = { flex: '1 1 200px', minWidth: '200px' }
     var titleStyle = { fontSize: '14px', lineHeight: '20px', color: 'var(--dsw-alias-label-primary, inherit)' }
     var descStyle = { marginTop: '4px', fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary, inherit)', opacity: 0.85 }
     var inputStyle = { width: '96px', boxSizing: 'border-box', padding: '6px 8px', fontSize: '13px', borderRadius: '6px', border: '1px solid rgba(128,128,128,0.35)', background: 'transparent', color: 'var(--dsw-alias-label-primary, inherit)', font: 'inherit' }
@@ -57,13 +60,13 @@ window.__ModuleLoader__.load({
     function presetKey(hours) { for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].value === hours) return PRESETS[i].key; return null }
     function row(label, hint, control, key) {
       return h('div', { style: rowStyle, key: key },
-        h('div', null, h('div', { style: titleStyle }, label), hint ? h('div', { style: descStyle }, hint) : null), control)
+        h('div', { style: rowLabelStyle }, h('div', { style: titleStyle }, label), hint ? h('div', { style: descStyle }, hint) : null), control)
     }
     // A segmented control positions its indicator by equal-column arithmetic, so
     // a flex row must not shrink it: below the natural width the grid columns
     // stop being equal and the indicator drifts off the selected segment.
     function fixedWidth(control) {
-      return h('span', { style: { display: 'inline-flex', flexShrink: 0 } }, control)
+      return h('span', { style: { display: 'inline-flex', flexShrink: 0, marginLeft: 'auto' } }, control)
     }
     function unitOptions(t) { return [ { value: 'd', label: t('unitDay') }, { value: 'h', label: t('unitHour') } ] }
     function toHours(val, unit) { var n = Number(val); return Number.isInteger(n) && n >= 1 ? n * (unit === 'd' ? 24 : 1) : null }
