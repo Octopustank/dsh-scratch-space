@@ -63,7 +63,7 @@ dsh plugin --profile <name> add dsh-scratch-space
 | 参数 | 默认值 | 范围 | 说明 |
 |---|---|---|---|
 | `root` | `~/.dsh/cache/scratch/<profile>` | 绝对路径（Windows 盘符、UNC 均可）或 `~` 开头 | scratch 根目录 |
-| `idleHours` | `24` | 1–8760 的整数 | 会话闲置多久后清理其目录；查无会话记录的目录按创建时间适用同样时长 |
+| `idleHours` | `24` | 1–8760 的整数 | 会话最后活动超过此时长后清理其目录；若已查不到对应会话记录，则从目录创建时间起算相同时长 |
 | `sweepHours` | `24` | 1–8760 的整数 | 清理扫描间隔（小时） |
 | `autoCleanup` | `true` | 布尔 | true 删除空闲候选；false 只记录不删 |
 

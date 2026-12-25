@@ -29,7 +29,7 @@ export interface Config {
 /** Load-time validation schema. Defaults live here, not in the implementation. */
 export const Config = Schema.object({
   root: Schema.string().pattern(/^(?:~[\\/]|~$|[\\/]|[A-Za-z]:[\\/]|\\\\[^\\]+[\\/])/).description('Scratch root directory (absolute or ~-prefixed; Windows drive and UNC paths accepted). Default: ~/.dsh/cache/scratch/<profile>'),
-  idleHours: Schema.number().min(1).max(8760).step(1).description('保留时长（小时）：会话最后活动距今超过这个时长即清理其目录；查无会话记录的目录按创建时间适用同样时长').default(24).volatile(),
+  idleHours: Schema.number().min(1).max(8760).step(1).description('保留时长（小时）：会话最后活动超过此时长后清理其目录；若已查不到对应会话记录，则从目录创建时间起算相同时长').default(24).volatile(),
   sweepHours: Schema.number().min(1).max(8760).step(1).description('清理扫描间隔（小时）').default(24).volatile(),
   autoCleanup: Schema.boolean().description('启用自动清理：关闭后只记录候选目录，不实际删除').default(true).volatile(),
 })

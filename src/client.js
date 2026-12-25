@@ -25,8 +25,8 @@ window.__ModuleLoader__.load({
     var MESSAGES = {
       en: {
         sectionLabel: 'Scratch space',
-        autoCleanup: 'Auto cleanup', autoCleanupHint: 'Clean directories of inactive sessions automatically; orphaned directories age from creation.',
-        retention: 'Retention', retentionHint: 'How long a session may be inactive before its directory is cleaned; directories with no session record age from creation.',
+        autoCleanup: 'Auto cleanup', autoCleanupHint: 'Automatically clean directories of sessions that have been inactive longer than the retention period.',
+        retention: 'Retention', retentionHint: "Clean a session's directory after it has been inactive for this long.",
         day1: '1 day', day3: '3 days', day7: '7 days', custom: 'Custom',
         retentionCustom: 'Custom retention', sweep: 'Sweep interval', sweepHint: 'How often cleanup scans run.',
         unitDay: 'days', unitHour: 'hours', confirm: 'Confirm', cancel: 'Cancel',
@@ -35,8 +35,8 @@ window.__ModuleLoader__.load({
       },
       zh: {
         sectionLabel: '临时工作区',
-        autoCleanup: '自动清理', autoCleanupHint: '自动清理闲置会话的目录；查无会话记录的按创建时间清理。',
-        retention: '保留时长', retentionHint: '会话闲置多久后清理其目录；查无会话记录的按创建时间算同样时长。',
+        autoCleanup: '自动清理', autoCleanupHint: '自动清理闲置超过保留时长的会话目录。',
+        retention: '保留时长', retentionHint: '会话闲置多久后清理其目录。',
         day1: '1天', day3: '3天', day7: '7天', custom: '自定义',
         retentionCustom: '自定义保留时长', sweep: '扫描间隔', sweepHint: '清理扫描的运行频率。',
         unitDay: '天', unitHour: '小时', confirm: '确认', cancel: '取消',
