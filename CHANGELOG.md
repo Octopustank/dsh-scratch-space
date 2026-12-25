@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.4
+
+- 放宽兼容窗口到 DSH `0.4.0-alpha.1`（`>=0.2.2-rc.5 <0.4.1-0`）：未发现相关破坏性更新，未做实际使用验证。
+- 优化设置页说明文案。
+
 ## v0.9.3
 
 - 版本窗口放宽到 DSH `0.3.0-alpha.1`：`engines.dsh` 与 dsh 包 peer 改成 `>=0.2.2-rc.5 <0.3.1-0`，cordis、schemastery、cordis-plugin-timer 的 peer 覆盖 0.3.0 所用的预发布版本。基线仍是 0.2.2-rc.5。
