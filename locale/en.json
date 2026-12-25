@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Scratch Space",
+    "description": "Per-session scratch workspace for DeepSeek Harness: a real-disk temporary directory exposed as $DSH_WORK, with idle-based cleanup."
+  }
+}

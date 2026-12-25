@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Scratch Space（临时工作区）",
+    "description": "为每个会话提供独立的临时工作目录，按闲置时长自动清理。"
+  }
+}
