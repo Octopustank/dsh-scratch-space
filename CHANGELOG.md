@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.5
+
+- 修复在 DSH `0.4.0-alpha.2` 及以上版本无法激活的问题：`timer` 服务改名为 `std:timer` 后，原先声明的 `timer` 注入会一直等待服务。清理定时器使用全局 `setTimeout`，插件不依赖宿主定时器服务，现已移除 `timer` 注入与 `@deepseek-ai/cordis-plugin-timer` 依赖。
+- `@deepseek-ai/cordis` peer 放宽至 `<5.0.0-0`、`@deepseek-ai/schemastery` peer 放宽至 `<4.0.0-0` 以覆盖 `0.4.0-rc.1` 随包版本；兼容下限保持 `0.2.2-rc.5`，`dshReleases` 补记 `0.4.0-rc.1`。
+- 插件卡片声明本地化标题与描述。
+
 ## v0.9.4
 
 - 放宽兼容窗口到 DSH `0.4.0-alpha.1`（`>=0.2.2-rc.5 <0.4.1-0`）：未发现相关破坏性更新，未做实际使用验证。
