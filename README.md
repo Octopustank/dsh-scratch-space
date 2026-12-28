@@ -132,7 +132,7 @@ host 半为 TS（`src/*.ts`），客户端半为手写浏览器 factory（`src/c
 
 - 兼容范围：`>=0.2.2-rc.5 <0.4.1-0`，实际使用验证：DSH `0.2.2-rc.5`、`0.3.0-rc.4`。
 
-  按会话注册可写授权依赖 `0.2.2-rc.5` 起的 `sandboxPolicy.registerWritableRoot`。`0.4.0-alpha.1` 未发现相关破坏性更新，兼容性不受影响，未实际使用验证。
+  按会话注册可写授权依赖 `0.2.2-rc.5` 起的 `sandboxPolicy.registerWritableRoot`。清理定时器使用全局 `setTimeout`，不依赖宿主定时器服务，不受 DSH 0.4 `timer` 改名 `std:timer` 影响。`0.4.0-rc.1` 已通过真实服务组合测试与隔离 profile 启动挂载验证，未做真实模型回合的实际使用验证。
 - 运行时零自有依赖，宿主包走 peerDependencies。
 
 ## License

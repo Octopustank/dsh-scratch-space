@@ -21,7 +21,6 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { BashEnvContributor } from '@deepseek-ai/dsh-shell-env'
 import type { AssembleContext } from '@deepseek-ai/dsh-system-prompt'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
-import type {} from '@deepseek-ai/cordis-plugin-timer'
 import type {} from '@deepseek-ai/dsh-terminal'
 import type {} from '@deepseek-ai/dsh-app-boot'
 import { Config, resolveConfig } from './config.js'
@@ -41,7 +40,7 @@ export { Config }
 export const name = 'scratch-space'
 
 /** Stable core services required before this plugin loads. */
-export const inject = ['systemPrompt', 'shellEnv', 'sessions', 'agents', 'tools', 'timer']
+export const inject = ['systemPrompt', 'shellEnv', 'sessions', 'agents', 'tools']
 
 /** Delay before the first post-startup sweep. */
 const STARTUP_SWEEP_DELAY_MS = 1_000

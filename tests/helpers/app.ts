@@ -1,5 +1,4 @@
 import { Context } from '@deepseek-ai/cordis'
-import TimerService from '@deepseek-ai/cordis-plugin-timer'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import { SessionId, type Session, type SessionHeaderMeta } from '@deepseek-ai/dsh-session'
@@ -31,7 +30,6 @@ export interface PolicyOptions {
  */
 export async function buildApp(policy?: PolicyOptions): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(TimerService)
   // Real persistence backend so the cleaner's session-facts authority is
   // exercised; its temp root is removed when the app fiber disposes.
   const persistenceRoot = makeTempDir('scratch-persist-')
